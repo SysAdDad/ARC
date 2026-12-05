@@ -1,0 +1,26 @@
+# Changelog
+
+## Beta 1.12.1 — first public beta candidate
+
+- Remove environment-specific addresses and DNS defaults from the distribution.
+- Make protected internal namespaces and hostnames configurable.
+- Include installation, beta limitations, and source-release instructions.
+
+## Beta 1.12.0
+
+- SysAdDad application-family header with standardized icon, wordmark, subtitle and endorsement sizes.
+- Close-set ARC lettering with MYM lavender accent.
+- Dark, Light and System themes with a saved browser preference.
+- Responsive navigation, workspace descriptions, forms, tables and dialogs.
+- Shared application header specification in APP-BRAND-STANDARD.md.
+
+## Beta 1.11.0
+
+- Configurable number of Pi-hole connections with generic editable names.
+- Stable connection identities preserve settings when display names change.
+- Explicit comparison source and destination; hide comparison with fewer than two servers.
+- CSV template help available on hover and keyboard focus.
+- NPM options sourced from the configured user's portal, with source information.
+- Connection and NPM setup available while provider writes remain disabled.
+
+Verified in the isolated ARC-TEST deployment with provider writes disabled.
