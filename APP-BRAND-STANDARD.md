@@ -1,27 +1,31 @@
-# SysAdDad application header standard
+# ARC 2.0 / SysAdDad 2.13 interface standard
 
-Reference: MYM header approved by the user. Apply this standard to ARC and future
-application headers. Do not change existing apps outside an authorized release.
+Approved source: SysAdDad 2.13 master packet (current-master record verified).
+ARC complete lockup, light/dark-use variants and dedicated favicon ICOs are embedded unchanged.
+SysAdDad wordmarks use the approved full-color 2.5 outlined SVGs carried in 2.13.
+Both the header “by SysAdDad” endorsement and sidebar use the current artwork.
+No legacy lime, lavender initials, globe icon, script endorsement or black logo tile remains.
 
-| Component | Display dimensions at 100% zoom |
-| --- | --- |
-| Ink logo tile | 166 × 86 CSS px |
-| Visible app icon | 46 × 46 CSS px |
-| App wordmark area | 91 × 34 CSS px |
-| Icon to wordmark gap | 7 CSS px |
-| Descriptor | 8.5 CSS px, one line |
-| SysAdDad endorsement artwork | 78 × 21 CSS px |
+## Palette
 
-Use actual approved artwork, preserve its aspect ratio, and normalize transparent
-padding before scaling. Align the icon with the wordmark/descriptor group. Center
-“by SysAdDad” underneath. Maintain the same sizes across light/dark themes and
-screen widths; wrap surrounding header controls instead of shrinking the brand.
-The tile uses #0b0f14. Use approved app-specific artwork and colors, not system-font
-substitutes. Compare visible artwork bounds rather than just image element bounds.
-Shared CSS variables in index.html define these sizes.
+Electric Purple #A000F5; Vivid Violet #6528F5; Cobalt #1555FF;
+Electric Cyan #00C9F5; Deep Indigo #171040; Soft White #F7F7FC;
+Lavender #A36AFF. Keep gradients in artwork and the thin header accent.
+Use cobalt with white text for primary actions; violet selections; cyan dark-theme focus.
+UI surfaces and borders are derived indigo tints, with distinct light and dark themes.
+Green and red are semantic success/error colors, not identity accents; retain text labels.
 
-App wordmark accent: lavender #BC94E2, matching MYM. Keep lime for action
-buttons and icon details; do not use lime for the final app-name letter.
+## Layout and type
 
-Initials use close optical spacing; never stretch the lettering to fill its box.
-Descriptor width should visually match the wordmark, with readable letter height.
+Complete ARC lockup 210px wide (180px on narrow screens), natural 1100:360 ratio.
+Endorsement wordmark 112px wide, natural aspect ratio, with a separate “by” label.
+Never retype, recolor or distort logo glyphs or supporting lines.
+Use system UI typography for dense DNS tables and forms; branding uses approved vector outlines.
+Navigation, tables, dialogs, forms, imports, disabled controls, focus and status badges share tokens.
+Mobile navigation becomes a horizontal strip; surrounding controls wrap.
+Brand version is independent of application release version.
+
+Header refinement: show the approved symbol and ARC lettering without tiny supporting lines.
+Place the two approved outlined supporting lines to the right, at 450px artwork width.
+Keep their native geometry and theme variants; wrap below on narrow screens.
+Only the header has a parent endorsement; sidebar retains the family text without a duplicate logo.

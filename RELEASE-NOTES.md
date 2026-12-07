@@ -1,20 +1,33 @@
-# ARC 1.12.2 Beta 1
+# ARC 1.13.0 Beta 1
 
-First public beta of Address Record Center by SysAdDad.
+ARC 2.0 branding throughout Address & Record Console, using the approved
+SysAdDad 2.13 palette and current parent wordmark.
 
-- Pi-hole v6 local A-record inventory, editing, bulk actions and manual comparison/sync.
-- Separate Cloudflare inventory, A-record publishing and CSV A-record import preview.
-- Optional DDNS enrollment and Nginx Proxy Manager routes/certificate workflows.
-- Configurable Pi-hole count and names; NPM access lists from the connected portal.
-- MYM-family branding, responsive navigation and Dark/Light/System themes.
-- Administrator-password confirmations, with provider writes disabled by default.
+- New ARC symbol/lettering, readable supporting lines and current “by SysAdDad” endorsement.
+- Coordinated dark/light/system themes, cobalt actions, indigo surfaces and accessible focus states.
+- Cleaner sidebar with one family attribution; responsive header no longer overlaps navigation.
+- Sample environment rename fix, DDNS tracking migration and clearer bulk-edit scope.
+- Pi-hole v6 local A-record workflows, separate Cloudflare inventory, optional DDNS and NPM integration.
 
-Install from the source archive using the README and Docker Compose. No provider
-credentials, runtime data or prebuilt container image are included. Configure
-protected internal namespaces before enabling writes. This is a beta for trusted
-networks: the setup wizard and OIDC are pending, and certificate issuance requires
-working external validation. It is not a declaration of production readiness.
+## Validation
 
-Validation: isolated connection regressions, Python/JavaScript syntax, Compose
-parsing, and authenticated read-only HTTP smoke checks. Live provider write tests
-and a fresh Docker build were not run for this public candidate.
+Browser walkthrough: sample create, hostname/IP rename, filter, manual sync preview
+and commit, secondary-only entry preservation, grouped bulk edit/delete, Cloudflare
+sample enrollment, stop tracking and cleanup. No browser console errors observed.
+Reviewed phone (390px), intermediate desktop (1100px), desktop (1440px), and both themes.
+Connection, sample mutation and authenticated read-only smoke checks passed;
+JavaScript syntax and Compose embedded-source parity checked.
+
+Live provider writes, NPM certificate issuance and a fresh Docker build of this
+version are not claimed as tested. The preceding 1.12.2 inline build was deployed
+successfully; this version uses the same build renderer. See EVALUATION.md.
+
+## Install and limits
+
+Use the source ZIP and Docker Compose instructions in README.md. Provider writes
+default to disabled. No credentials, runtime state or prebuilt image are shipped.
+Configure protected namespaces before enabling writes. TEST resource names remain
+for isolated installations. Keep ARC on a trusted network or behind HTTPS.
+
+This is an Advanced-interface beta. Guided onboarding, OIDC, comprehensive
+non-A-record editing/import and cross-service atomic rollback remain future work.

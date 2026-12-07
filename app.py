@@ -1051,12 +1051,23 @@ def demo_change(change):
             raise ValueError(row["reason"])
         if action == "add" and row["current"]:
             raise ValueError("That name already exists. Use Edit.")
-        if action != "add" and (not row["current"] or row["current"] != change["expected"]):
+        original = str(change.get("original_name", name)).lower().rstrip(".") if action == "edit" else row["name"]
+        if any(original == zone or original.endswith("." + zone) for zone in PROTECTED_DOMAINS):
+            raise ValueError("Protected internal records are outside this editor.")
+        current = [value for host, value, kind in DEMO_ROWS[target] if host == original and kind == "A"]
+        if action != "add" and current != [change["expected"]]:
             raise ValueError("The record changed. Refresh and try again.")
-        rows = [item for item in DEMO_ROWS[target] if item[0] != row["name"] or item[2] != "A"]
+        if action == "edit" and original != row["name"] and any(host == row["name"] for host, _, _ in DEMO_ROWS[target]):
+            raise ValueError("That name already exists. Choose another hostname.")
+        rows = [item for item in DEMO_ROWS[target] if item[0] != original or item[2] != "A"]
         if action != "delete":
             rows.append((row["name"], row["address"], "A"))
         DEMO_ROWS[target] = rows
+        if action == "edit" and original in DEMO_DDNS and original != row["name"]:
+            DEMO_DDNS.discard(original)
+            DEMO_DDNS.add(row["name"])
+        if action == "delete":
+            DEMO_DDNS.discard(original)
         if enroll:
             DEMO_DDNS.add(row["name"])
 
@@ -1274,7 +1285,7 @@ class Handler(BaseHTTPRequestHandler):
         if DEMO or hmac.compare_digest(self.headers.get("Authorization", "").encode(), expected.encode()):
             return True
         self.send_response(401)
-        self.send_header("WWW-Authenticate", 'Basic realm="DNS editor"')
+        self.send_header("WWW-Authenticate", 'Basic realm="ARC"')
         self.end_headers()
         return False
 

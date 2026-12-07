@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.13.0 — ARC 2.0 interface branding
+
+- Apply the SysAdDad 2.13 spectrum and indigo surface system throughout light and dark themes.
+- Replace both legacy SysAdDad placements with current approved wordmark artwork.
+- Standardize navigation, primary actions, fields, dialogs, tables, status and focus states.
+- Fix wrapped-header/sidebar overlap at intermediate screen widths.
+- Fix sample-record rename conflict and migrate sample DDNS tracking correctly.
+- Clarify bulk-edit scope and use configured Pi-hole names in results.
+- Preserve provider behavior, record actions, and write safeguards.
+
+
 ## Beta 1.12.2
 
 - Fix Arcane inline Docker builds failing on long embedded logo lines.
