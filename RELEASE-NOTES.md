@@ -1,4 +1,4 @@
-# ARC 1.12.1 Beta 1
+# ARC 1.12.2 Beta 1
 
 First public beta of Address Record Center by SysAdDad.
 

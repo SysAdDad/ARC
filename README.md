@@ -1,6 +1,6 @@
 # ARC — Address Record Center
 
-Public beta candidate **Beta 1.12.1**. A self-hosted interface for Pi-hole local
+Public beta candidate **Beta 1.12.2**. A self-hosted interface for Pi-hole local
 DNS, Cloudflare DNS, DDNS Updater and Nginx Proxy Manager.
 
 This repository contains the Advanced interface. The guided setup
@@ -9,7 +9,7 @@ imports support A records only. This is a beta, not a production-ready release.
 
 ## Run the test application
 
-1. Clone `https://github.com/SysAdDad/ARC.git` and check out `v1.12.1-beta.1` once the release is published.
+1. Clone `https://github.com/SysAdDad/ARC.git` and check out `v1.12.2-beta.1` once the release is published.
 2. Copy `.env.example` to `.env` and choose `ARC_ADMIN_PASSWORD`.
 3. Set `ARC_TEST_BIND_IP` to the Docker host address (or `127.0.0.1` for local access),
    and choose an unused `ARC_TEST_PORT` (default `18092`).
@@ -24,7 +24,7 @@ in the private environment/settings, never in Git.
 For Arcane, use `compose.arcane.yaml`, which embeds the build files so separate
 workspace uploads are unnecessary. Configure the same environment variables in
 Arcane before deploying. The inline file contains the same application sources
-as this release; regenerate it when application files change.
+as this release; regenerate it with `python3 scripts/render_arcane_compose.py` when application files change.
 
 ## Connections
 

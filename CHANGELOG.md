@@ -1,5 +1,10 @@
 # Changelog
 
+## Beta 1.12.2
+
+- Fix Arcane inline Docker builds failing on long embedded logo lines.
+- Add a reproducible Compose renderer and verify exact decoding of bundled source files.
+
 ## Beta 1.12.1 — first public beta candidate
 
 - Remove environment-specific addresses and DNS defaults from the distribution.
