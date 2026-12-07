@@ -193,5 +193,62 @@
       "notes": "Web UI and multiple providers; stable config/API integration must be verified before automatic enrollment.",
       "docs": "https://github.com/jeessy2/ddns-go/blob/master/README_EN.md"
     }
-  ]
+  ],
+  "deployment": {
+    "default": "arcane",
+    "validation": "Installation guidance only. Portainer, Dockge and Docker Compose deployment paths have not been live-tested for this beta. No manager API integration or credentials are required.",
+    "options": [
+      {
+        "id": "arcane",
+        "name": "Arcane (default)",
+        "required": [
+          "Existing Docker host managed by Arcane",
+          "Project environment variables",
+          "Unused host port",
+          "Persistent settings volume"
+        ],
+        "notes": "Use compose.arcane.yaml. Build the pinned public release, then start the project.",
+        "docs": "https://getarcane.app/docs/docker/projects"
+      },
+      {
+        "id": "portainer",
+        "name": "Portainer",
+        "required": [
+          "Docker Standalone environment",
+          "ARC image built on that Docker host",
+          "Stack environment variables",
+          "Unused host port",
+          "Persistent settings volume"
+        ],
+        "notes": "Build the release image on the target host first; paste compose.portainer.yaml into a Docker Standalone stack. Docker Swarm is not covered.",
+        "docs": "https://docs.portainer.io/user/docker/stacks/add"
+      },
+      {
+        "id": "dockge",
+        "name": "Dockge",
+        "required": [
+          "Existing Dockge installation",
+          "Stack folder with the full ARC release source",
+          "Environment variables",
+          "Unused host port",
+          "Persistent settings volume"
+        ],
+        "notes": "Use compose.yaml beside the full source in a Dockge stack directory. Build and start the stack.",
+        "docs": "https://github.com/louislam/dockge"
+      },
+      {
+        "id": "compose",
+        "name": "Docker Compose (no manager)",
+        "required": [
+          "Docker Engine and Compose plugin",
+          "Full ARC release source",
+          "Environment file",
+          "Unused host port",
+          "Persistent settings volume"
+        ],
+        "notes": "Use compose.yaml with docker compose up -d --build on the Docker host.",
+        "docs": "https://docs.docker.com/reference/cli/docker/compose/up/"
+      }
+    ]
+  }
 }

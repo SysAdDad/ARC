@@ -1,6 +1,11 @@
-# ARC 1.14.0 Beta 1
+# ARC 1.15.0 Beta 1
 
-Independent service choices and provider-aware setup, with the ARC 2.0 identity.
+Container manager choices independent of DNS/proxy services. Arcane remains the
+default; Portainer, Dockge and Docker Compose have setup guidance. Alternative
+deployment paths have not been live-tested. No manager API integration is claimed.
+
+The Arcane recipe is compact and builds from this release tag; Base64 source
+embedding has been removed. See DEPLOYMENT-OPTIONS.md.
 
 ## Alternative integrations — beta feedback welcome
 

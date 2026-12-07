@@ -1,0 +1,33 @@
+name: arc-test
+services:
+  arc-test:
+    container_name: ARC-TEST
+    image: arc-test:1.15.0
+    pull_policy: never
+    environment:
+      BIND: 0.0.0.0
+      EDITOR_PASSWORD: ${ARC_ADMIN_PASSWORD:?Set ARC_ADMIN_PASSWORD in Arcane Environment before deployment}
+      DEMO: "0"
+      LIVE_WRITE: ${ARC_TEST_ENABLE_WRITES:-0}
+      CF_ZONES: "{}"
+      ARC_PROTECTED_DOMAINS: ${ARC_PROTECTED_DOMAINS:-ad.example.test}
+      ARC_PROTECTED_NAMES: ${ARC_PROTECTED_NAMES:-}
+    ports:
+      - "${ARC_TEST_BIND_IP:-127.0.0.1}:${ARC_TEST_PORT:-18092}:8090"
+    volumes:
+      - arc-test-settings:/state
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8090/healthz', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    restart: unless-stopped
+volumes:
+  arc-test-settings:
+    name: ARC-TEST-settings
+networks:
+  default:
+    name: ARC-TEST-network

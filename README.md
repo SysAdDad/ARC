@@ -1,6 +1,6 @@
 # ARC — Address & Record Console
 
-**Beta 1.14.0** · internal DNS, public DNS, dynamic DNS and proxy management.
+**Beta 1.15.0** · internal DNS, public DNS, dynamic DNS and proxy management.
 
 ## Alternative integrations — beta disclosure
 
@@ -12,7 +12,7 @@ Other providers shown as planned do not have connection adapters yet.
 
 ## Install with Docker Compose
 
-1. Clone `https://github.com/SysAdDad/ARC.git` and check out `v1.14.0-beta.1`.
+1. Clone `https://github.com/SysAdDad/ARC.git` and check out `v1.15.0-beta.1`.
 2. Copy `.env.example` to `.env` and choose a strong `ARC_ADMIN_PASSWORD`.
 3. Choose `ARC_TEST_BIND_IP` and an unused `ARC_TEST_PORT` (default `18092`).
 4. Keep `ARC_TEST_ENABLE_WRITES=0` for initial setup and inspection.
@@ -20,7 +20,7 @@ Other providers shown as planned do not have connection adapters yet.
 6. Open `http://HOST:PORT/`; sign in as `admin` with your chosen password.
 
 For Arcane use `compose.arcane.yaml`. Its short build definition downloads the
-public source at the pinned `v1.14.0-beta.1` release tag and uses its Dockerfile;
+public source at the pinned `v1.15.0-beta.1` release tag and uses its Dockerfile;
 application code is not embedded in the Compose file. The Docker host needs
 outbound access to GitHub and the base-image/package registries for the build.
 Set `ARC_ADMIN_PASSWORD` in the project's environment before starting it.
@@ -31,6 +31,13 @@ The renderer `python3 scripts/render_arcane_compose.py` reproduces the compact
 recipe; update its source reference only after that public release tag exists.
 No prebuilt image is promised. No provider credentials or runtime state are shipped.
 The container, volume and network retain TEST names for isolated evaluation.
+
+## Container manager choices
+
+Arcane is the default. Portainer, Dockge and plain Docker Compose are documented
+alternatives, independent of the DNS/proxy choices. Service setup lists requirements
+for each. See [DEPLOYMENT-OPTIONS.md](DEPLOYMENT-OPTIONS.md). Alternative deployment
+paths are guidance-only and have not been live-tested for this beta.
 
 ## Choose and connect services
 
@@ -84,6 +91,11 @@ AdGuard/Caddy lab definition; it has not been deployed or Docker-build validated
 The provider adapters have exact limits documented in PROVIDER-STRATEGY.md.
 AdGuard/deSEC re-read before writing but do not claim atomic provider-side concurrency
 control. Caddy uses ETag/If-Match. No automatic blind retry follows an uncertain write.
+
+## Historical snapshots
+
+See [HISTORY.md](HISTORY.md) for the recovered change trail and sanitized archival
+downloads. Historical snapshots are not recommended installations.
 
 ## Beta scope and feedback
 

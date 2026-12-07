@@ -3,7 +3,7 @@ from pathlib import Path
 
 BASE = Path(__file__).resolve().parents[1]
 # Change only after the corresponding public release tag exists.
-SOURCE_REF = "v1.14.0-beta.1"
+SOURCE_REF = "v1.15.0-beta.1"
 compose = (BASE / "compose.yaml").read_text().replace(
     "    build: .\n",
     "    pull_policy: build\n    build:\n"

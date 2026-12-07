@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.15.0 Beta 1 — container manager choices
+
+- Keep Arcane as the default; add independent Portainer, Dockge and Docker Compose setup guidance with prerequisites.
+- Separate hosting choices from DNS/proxy API connections; no manager credentials or Docker socket required in ARC.
+- Add an image-only Portainer recipe and disclose untested alternative deployment paths.
+- Retain compact release-pinned Arcane packaging.
+
+
 ## Packaging correction
 
 - Replace embedded Base64 application sources in the Arcane recipe with a compact build from the published 1.14.0 Beta 1 Git tag.
