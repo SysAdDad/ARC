@@ -1,0 +1,108 @@
+[
+  {
+    "version": "0.1.0",
+    "archive": "arc-0.1.0-historical-sanitized.zip",
+    "sha256": "da22c09b4b2b03186e7356ff35f3a78141c861484d54bba3de7ac7a8e0a5ae10",
+    "files": 9,
+    "changed_files": 3,
+    "omitted_files": []
+  },
+  {
+    "version": "0.2.0",
+    "archive": "arc-0.2.0-historical-sanitized.zip",
+    "sha256": "21cd0eb2c440bb4a08bfddf94207fb100f39beabe282a2902f80108f88a5a28c",
+    "files": 9,
+    "changed_files": 3,
+    "omitted_files": []
+  },
+  {
+    "version": "0.3.0",
+    "archive": "arc-0.3.0-historical-sanitized.zip",
+    "sha256": "d12b576e1e67c20f2983355c4793d6dd5b488c801073d3cf8892df4f468b79a1",
+    "files": 9,
+    "changed_files": 3,
+    "omitted_files": []
+  },
+  {
+    "version": "0.4.0",
+    "archive": "arc-0.4.0-historical-sanitized.zip",
+    "sha256": "52f788cc99cc01c3f1bc24bcc9739adc61f28155d8d91de6225ac11eab1ffe0a",
+    "files": 9,
+    "changed_files": 3,
+    "omitted_files": []
+  },
+  {
+    "version": "0.5.0",
+    "archive": "arc-0.5.0-historical-sanitized.zip",
+    "sha256": "e73270e9b5dd91c5cf22feaae9ba49b1bd31dc4a41f51763ae637de19a9c1014",
+    "files": 9,
+    "changed_files": 3,
+    "omitted_files": []
+  },
+  {
+    "version": "0.6.0",
+    "archive": "arc-0.6.0-historical-sanitized.zip",
+    "sha256": "97f691603814e05ed3ec1bb5ae3403bdced3e9c4d874bec396ca17d68c55d502",
+    "files": 9,
+    "changed_files": 3,
+    "omitted_files": []
+  },
+  {
+    "version": "0.7.0",
+    "archive": "arc-0.7.0-historical-sanitized.zip",
+    "sha256": "d1c09249405692a05a7eb087fe9a88eb01d2c873205b9ed34dff5a578000c52f",
+    "files": 9,
+    "changed_files": 4,
+    "omitted_files": []
+  },
+  {
+    "version": "0.8.0",
+    "archive": "arc-0.8.0-historical-sanitized.zip",
+    "sha256": "e701ab3344e4d4f230ec30e44a48aa774eb1901e6c81ac0ab088480290bccb2a",
+    "files": 10,
+    "changed_files": 5,
+    "omitted_files": []
+  },
+  {
+    "version": "0.9.0",
+    "archive": "arc-0.9.0-historical-sanitized.zip",
+    "sha256": "7eec48047d9967d8f6adb7d1e6e2c580420cefbd3c95ca34066f2b79c91a57e0",
+    "files": 10,
+    "changed_files": 5,
+    "omitted_files": []
+  },
+  {
+    "version": "1.6.0",
+    "archive": "arc-1.6.0-historical-sanitized.zip",
+    "sha256": "e66f942c79c34a240bba25d8a65a64437220d0b577e7e2b5addd77dddfbcf77d",
+    "files": 10,
+    "changed_files": 6,
+    "omitted_files": []
+  },
+  {
+    "version": "1.10.2",
+    "archive": "arc-1.10.2-historical-sanitized.zip",
+    "sha256": "2930fc2c3ebd8c3e23f6fc39405d03b6ce01a91b5063650b4839cce71f2915fc",
+    "files": 13,
+    "changed_files": 8,
+    "omitted_files": []
+  },
+  {
+    "version": "1.11.0",
+    "archive": "arc-1.11.0-historical-sanitized.zip",
+    "sha256": "5e83243dd644514689d3fb69a34278c81080e78e070a7afc32cc7b6b4955433e",
+    "files": 14,
+    "changed_files": 6,
+    "omitted_files": [
+      "DEPLOYMENT-STATUS.md"
+    ]
+  },
+  {
+    "version": "1.12.0",
+    "archive": "arc-1.12.0-historical-sanitized.zip",
+    "sha256": "5e5971db0138dc671066f20b92c3b7c010151a1428ead23d1269806677c2228f",
+    "files": 16,
+    "changed_files": 5,
+    "omitted_files": []
+  }
+]

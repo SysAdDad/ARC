@@ -1,8 +1,0 @@
-*
-!app.py
-!index.html
-!Dockerfile
-!cloudflare-zones.template.json
-!providers.py
-!provider-catalog.json
-!provider-ui.js
