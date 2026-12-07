@@ -1,3 +1,6 @@
+import sys
+from pathlib import Path
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 """Exercise sample CRUD and stale edit protection without contacting DNS providers."""
 import importlib.util
 import os

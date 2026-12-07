@@ -1,3 +1,6 @@
+import sys
+from pathlib import Path
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 """Isolated read-only startup and namespace protection checks; no providers contacted."""
 import base64
 import importlib.util

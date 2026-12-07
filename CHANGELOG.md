@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.14.0 Beta 1 — independent provider choices
+
+- Add independent service roles and optional/skip onboarding with provider-specific requirements.
+- Add experimental AdGuard Home, deSEC and Caddy connection/inventory/preview adapters.
+- Preserve per-provider capability limits and disable planned integrations.
+- Disclose that alternative integrations have not yet been tested against live installations; invite beta feedback.
+- Reject equivalent duplicate AdGuard CNAMEs and public DNS changes that conflict with existing DDNS tracking.
+- Test secret redaction, write guardrails, ownership, concurrent-change detection and mixed-provider choices.
+
+
 ## 1.13.0 — ARC 2.0 interface branding
 
 - Apply the SysAdDad 2.13 spectrum and indigo surface system throughout light and dark themes.

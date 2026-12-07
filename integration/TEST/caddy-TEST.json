@@ -1,0 +1,14 @@
+{
+  "admin": {"listen": "0.0.0.0:2019"},
+  "apps": {
+    "http": {
+      "servers": {
+        "arc_TEST": {
+          "listen": [":8080"],
+          "automatic_https": {"disable": true},
+          "routes": []
+        }
+      }
+    }
+  }
+}

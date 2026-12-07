@@ -1,3 +1,6 @@
+import sys
+from pathlib import Path
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 import os,importlib.util,tempfile,json,pathlib
 os.environ.update(DEMO='0',EDITOR_PASSWORD='test-only',CF_ZONES='{}')
 for k in ('PIHOLES','PIHOLE01_URL','PIHOLE02_URL'):os.environ.pop(k,None)

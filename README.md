@@ -1,75 +1,90 @@
 # ARC — Address & Record Console
 
-Public beta candidate **Beta 1.13.0**. A self-hosted interface for Pi-hole local
-DNS, Cloudflare DNS, DDNS Updater and Nginx Proxy Manager.
+**Beta 1.14.0** · internal DNS, public DNS, dynamic DNS and proxy management.
 
-This repository contains the Advanced interface. The guided setup
-wizard remains planned. A-record workflows are the current focus; CSV record
-imports support A records only. This is a beta, not a production-ready release.
+## Alternative integrations — beta disclosure
 
-## Run the test application
+AdGuard Home, Caddy and deSEC adapters are experimental and **have not yet been
+tested against live installations**. Automated fixtures and isolated HTTP tests
+are not live compatibility certification. Beta feedback, including successful
+setups and reproducible failures, is encouraged. See [BETA-FEEDBACK.md](BETA-FEEDBACK.md).
+Other providers shown as planned do not have connection adapters yet.
 
-1. Clone `https://github.com/SysAdDad/ARC.git` and check out `v1.13.0-beta.1`.
-2. Copy `.env.example` to `.env` and choose `ARC_ADMIN_PASSWORD`.
-3. Set `ARC_TEST_BIND_IP` to the Docker host address (or `127.0.0.1` for local access),
-   and choose an unused `ARC_TEST_PORT` (default `18092`).
+## Install with Docker Compose
+
+1. Clone `https://github.com/SysAdDad/ARC.git` and check out `v1.14.0-beta.1`.
+2. Copy `.env.example` to `.env` and choose a strong `ARC_ADMIN_PASSWORD`.
+3. Choose `ARC_TEST_BIND_IP` and an unused `ARC_TEST_PORT` (default `18092`).
 4. Keep `ARC_TEST_ENABLE_WRITES=0` for initial setup and inspection.
 5. Run `docker compose up -d --build`.
-6. Open `http://HOST:PORT/`. Sign in as `admin` with the chosen password.
+6. Open `http://HOST:PORT/`; sign in as `admin` with your chosen password.
 
-The container, volume and network are named `ARC-TEST`, `ARC-TEST-settings` and
-`ARC-TEST-network`. Settings persist in the dedicated volume. Credentials belong
-in the private environment/settings, never in Git.
+For Arcane use `compose.arcane.yaml`, which embeds the application sources.
+Regenerate it with `python3 scripts/render_arcane_compose.py` after source changes.
+No prebuilt image is promised. No provider credentials or runtime state are shipped.
+The container, volume and network retain TEST names for isolated evaluation.
 
-For Arcane, use `compose.arcane.yaml`, which embeds the build files so separate
-workspace uploads are unnecessary. Configure the same environment variables in
-Arcane before deploying. The inline file contains the same application sources
-as this release; regenerate it with `python3 scripts/render_arcane_compose.py` when application files change.
+## Choose and connect services
 
-## Connections
+Service setup offers independent internal DNS, public DNS, reverse proxy and DDNS
+choices. Any role can be skipped; multiple connections may coexist. A selection is
+not a migration or a successful connection. ARC connects existing services; it does
+not deploy them. Defaults remain Pi-hole, Cloudflare, NPM and qdm12 DDNS Updater.
 
-In Settings, configure any number of Pi-holes, including a single server. Each
-has an editable display name, base URL and app password. Blank credential fields
-retain saved credentials when the endpoint is unchanged. Removing a connection
-does not remove records from the provider. Compare/sync appears with at least two
-configured Pi-holes and requires an explicit source and destination.
+Use Settings for the existing Pi-hole/Cloudflare/NPM connection workflows. In
+Service setup, experimental adapters provide read testing, redacted connection
+metadata, inventory filtering and expiring preview/commit operations. A read test
+does not prove write permissions. Planned integrations show requirements only.
+Read [PROVIDER-STRATEGY.md](PROVIDER-STRATEGY.md) for alternatives and compatibility.
 
-Configure Cloudflare with an API token and a domain-to-Zone-ID mapping. Configure
-NPM with the user's own non-admin service account; available access lists and
-certificates are retrieved from that connected NPM portal. DDNS integration
-requires its own connection configuration; Cloudflare DNS alone does not establish
-public reachability or a proxy route.
+AdGuard supports A/AAAA/CNAME rewrites. deSEC initially supports A/AAAA/CNAME/MX/TXT
+value changes while preserving sibling values and existing set TTL. New set TTL
+range is 3600–86400; large zones requiring pagination fail closed. Caddy initially
+supports public HTTP-upstream route creation and deletion of ARC-created routes,
+with ETag checks. Private-access policy, HTTPS upstream transport and direct
+certificate issuance are not enabled in that adapter. Existing Caddy TLS policy
+applies; ARC does not claim certificate readiness.
 
-CSV download links explain their columns on hover and keyboard focus. Always
-review previews before committing provider changes. Automatic Pi-hole sync is
-not configured. Enabling writes requires deliberately changing the environment
-flag and redeploying; this test installation defaults to read-only.
+AdGuard/deSEC edits retain the hostname. Alternative-provider CSV import,
+cross-provider bulk sync and automatic alternative DDNS enrollment are pending.
+The existing ARC DDNS enrollment helper remains Cloudflare-specific, even when the
+DDNS client itself supports other authoritative providers. Never infer public
+access from a DNS record alone. No automatic internal DNS synchronization is enabled.
+
+## Protected namespaces and credentials
+
+Before enabling writes set `ARC_PROTECTED_DOMAINS`, including current/legacy AD
+namespaces as appropriate (example: `ad.example.test`). `ARC_PROTECTED_NAMES` can
+protect individual hostnames. Configure equivalent namespace protection in the
+separately installed DDNS helper. Do not include private names in public zones.
+
+Secrets belong in private settings, never Git. Alternative connection credentials
+are stored in `/state/providers.json` with owner-only file permissions; secure the
+persistent volume and backups. Blank credentials retain saved values only for an
+unchanged endpoint/identity. Disconnecting preserves records/routes on providers.
+Admin confirmation is required for credential changes. Provider writes additionally
+require the explicit write flag and existing per-change password policy.
 
 ## Validate
 
-Run `python3 tests/check_connections.py`. These isolated checks cover connection
-counts, renames, password retention, rollback, CSV aliases, synchronization targets
-and NPM access-list isolation. They do not modify live providers.
+Run each `tests/check_*.py` with Python 3.13. They cover connection behavior, sample
+CRUD, read-only/auth checks, provider fixtures, mixed choices, one-use previews,
+credential redaction, namespace safeguards, sibling preservation and ownership.
+They do not modify live providers. `integration/TEST` contains an optional isolated
+AdGuard/Caddy lab definition; it has not been deployed or Docker-build validated.
 
-## Protected internal namespaces
+The provider adapters have exact limits documented in PROVIDER-STRATEGY.md.
+AdGuard/deSEC re-read before writing but do not claim atomic provider-side concurrency
+control. Caddy uses ETag/If-Match. No automatic blind retry follows an uncertain write.
 
-Before enabling writes, set `ARC_PROTECTED_DOMAINS` to a comma-separated list of
-internal namespaces (including your AD domain), such as `ad.example.test`.
-These namespaces are blocked from record mutation, publication and sync. Optional
-`ARC_PROTECTED_NAMES` protects specific existing record names. The DDNS SSH helper
-has its own environment: set the same protected domains on that host too.
-No homelab addresses, domains, tokens or provider credentials are preconfigured.
+## Beta scope and feedback
 
-## Beta scope and deployment
+Keep ARC on a trusted network or behind HTTPS; do not expose its HTTP listener
+directly to the internet. OIDC, a complete first-run wizard and stable-release
+certification remain pending. See EVALUATION.md and RELEASE-NOTES.md for findings
+and test limits. Report sanitized beta feedback at https://github.com/SysAdDad/ARC/issues.
+Source visibility alone does not grant an open-source license; no software license
+has yet been selected for this repository.
 
-The beta is a source distribution built with Docker Compose; no prebuilt image is
-promised. The guided first-run wizard and OIDC sign-in are not implemented. ARC
-uses an administrator password. Keep it on a trusted network, or put it behind an
-HTTPS reverse proxy; do not expose its HTTP listener directly to the internet.
-The included Compose stack retains TEST names for isolated evaluation.
-DDNS writes require separately installing and configuring `ddns-enroll.py` as a
-restricted SSH command. Certificate issuance depends on working NPM validation;
-this release does not establish reachability for you.
-
-Development: https://github.com/SysAdDad/ARC-DEV (private). Production releases:
-https://github.com/SysAdDad/ARC. User credentials and runtime state are not shipped.
+Development: https://github.com/SysAdDad/ARC-DEV (private).
+Production beta releases: https://github.com/SysAdDad/ARC.

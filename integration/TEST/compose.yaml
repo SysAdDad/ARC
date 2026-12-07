@@ -1,0 +1,39 @@
+name: arc-provider-TEST
+services:
+  adguard-TEST:
+    image: adguard/adguardhome:latest
+    container_name: ARC-AdGuard-TEST
+    restart: "no"
+    ports:
+      - "127.0.0.1:18300:3000"
+      - "127.0.0.1:18301:80"
+    volumes:
+      - adguard-TEST-work:/opt/adguardhome/work
+      - adguard-TEST-conf:/opt/adguardhome/conf
+    networks: [provider-TEST]
+  caddy-TEST:
+    image: caddy:2
+    container_name: ARC-Caddy-TEST
+    restart: "no"
+    command: ["caddy", "run", "--config", "/etc/caddy/caddy-TEST.json"]
+    ports:
+      - "127.0.0.1:18219:2019"
+      - "127.0.0.1:18280:8080"
+    volumes:
+      - ./caddy-TEST.json:/etc/caddy/caddy-TEST.json:ro
+      - caddy-TEST-data:/data
+      - caddy-TEST-config:/config
+    networks: [provider-TEST]
+networks:
+  provider-TEST:
+    name: ARC-provider-TEST-network
+    internal: true
+volumes:
+  adguard-TEST-work:
+    name: ARC-AdGuard-TEST-work
+  adguard-TEST-conf:
+    name: ARC-AdGuard-TEST-conf
+  caddy-TEST-data:
+    name: ARC-Caddy-TEST-data
+  caddy-TEST-config:
+    name: ARC-Caddy-TEST-config

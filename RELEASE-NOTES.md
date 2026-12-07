@@ -1,33 +1,51 @@
-# ARC 1.13.0 Beta 1
+# ARC 1.14.0 Beta 1
 
-ARC 2.0 branding throughout Address & Record Console, using the approved
-SysAdDad 2.13 palette and current parent wordmark.
+Independent service choices and provider-aware setup, with the ARC 2.0 identity.
 
-- New ARC symbol/lettering, readable supporting lines and current “by SysAdDad” endorsement.
-- Coordinated dark/light/system themes, cobalt actions, indigo surfaces and accessible focus states.
-- Cleaner sidebar with one family attribution; responsive header no longer overlaps navigation.
-- Sample environment rename fix, DDNS tracking migration and clearer bulk-edit scope.
-- Pi-hole v6 local A-record workflows, separate Cloudflare inventory, optional DDNS and NPM integration.
+## Alternative integrations — beta feedback welcome
 
-## Validation
+**AdGuard Home, Caddy and deSEC are experimental and have not yet been tested
+against live installations.** Automated tests use simulated provider responses
+and isolated HTTP checks; they do not establish real-service compatibility.
+Other alternatives marked planned cannot be connected yet.
 
-Browser walkthrough: sample create, hostname/IP rename, filter, manual sync preview
-and commit, secondary-only entry preservation, grouped bulk edit/delete, Cloudflare
-sample enrollment, stop tracking and cleanup. No browser console errors observed.
-Reviewed phone (390px), intermediate desktop (1100px), desktop (1440px), and both themes.
-Connection, sample mutation and authenticated read-only smoke checks passed;
-JavaScript syntax and Compose embedded-source parity checked.
+Feedback on both successful setups and failures is encouraged. Include ARC and
+provider versions, reproduction steps, expected/actual results, and sanitized logs.
+Never include passwords, API tokens, cookies or private network details.
+See BETA-FEEDBACK.md and report issues at https://github.com/SysAdDad/ARC/issues.
 
-Live provider writes, NPM certificate issuance and a fresh Docker build of this
-version are not claimed as tested. The preceding 1.12.2 inline build was deployed
-successfully; this version uses the same build renderer. See EVALUATION.md.
+## Changes
 
-## Install and limits
+- Choose internal DNS, public DNS, reverse proxy and DDNS independently, including skipped roles.
+- Keep Pi-hole, Cloudflare, NPM and qdm12 DDNS Updater as the default choices.
+- Add provider-specific requirements, status labels, official documentation and compatibility review.
+- Add experimental AdGuard rewrite, deSEC record-value and Caddy route adapters, with separate connections and inventories.
+- Preview exact changes before explicit commit; preserve read-only defaults, admin confirmation and protected namespaces.
+- Preserve deSEC record-set sibling values; use Caddy ETag checks and restrict deletion to ARC-created routes.
+- Reject equivalent duplicate AdGuard CNAMEs and deSEC edits that conflict with existing DDNS tracking.
+- Prepare a disposable TEST lab for AdGuard/Caddy; it has not been deployed.
 
-Use the source ZIP and Docker Compose instructions in README.md. Provider writes
-default to disabled. No credentials, runtime state or prebuilt image are shipped.
-Configure protected namespaces before enabling writes. TEST resource names remain
-for isolated installations. Keep ARC on a trusted network or behind HTTPS.
+## Validation and limits
 
-This is an Advanced-interface beta. Guided onboarding, OIDC, comprehensive
-non-A-record editing/import and cross-service atomic rollback remain future work.
+Connection, sample CRUD, provider-contract and authenticated HTTP guardrail tests
+passed. Checks include mixed-role choices, stale/replayed preview rejection,
+credential redaction, read-only write rejection, namespace protection, record-set
+preservation, Caddy ownership/ETag and DDNS conflicts. Browser-reviewed setup choices,
+conditional fields, planned-provider gates, beta disclosure and mobile layout.
+Python/JavaScript syntax and normal/inline Compose source parity were checked.
+
+No fresh Docker build, live alternative-provider writes, real certificate issuance
+or TEST lab deployment is claimed. Caddy initially supports HTTP-upstream public
+routes; existing Caddy TLS policy applies, but certificate readiness is not verified.
+AdGuard/deSEC edit existing values at the same hostname; cross-provider bulk sync,
+new-provider CSV import and automatic alternative DDNS enrollment remain pending.
+AdGuard/deSEC re-read data before writes but do not guarantee provider-side atomic
+compare-and-swap against concurrent external writers. Large deSEC zones requiring
+pagination fail closed. See PROVIDER-STRATEGY.md for exact scope.
+
+## Installation
+
+Use the source archive and README.md. Provider writes are disabled by default.
+No secrets or runtime state are included. Keep ARC on a trusted network or behind
+HTTPS. Existing TEST resource names are preserved. This remains a beta; guided
+first-run onboarding, OIDC and stable-release certification are not complete.

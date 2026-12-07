@@ -1,4 +1,5 @@
 import csv
+import providers
 import hmac
 import io
 import ipaddress
@@ -19,7 +20,7 @@ from datetime import datetime, timezone
 from html.parser import HTMLParser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import urlencode, quote, urlsplit
+from urllib.parse import urlencode, quote, urlsplit, parse_qs
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
@@ -1098,11 +1099,17 @@ def activity_log(recent=False):
 
 
 def guarded_demo_write(path, change):
-    if DEMO or (path == "/npm-certificate" and change.get("action") == "list"):
+    if DEMO or path in ("/provider-test", "/provider-preview", "/provider-compatibility") or (path == "/npm-certificate" and change.get("action") == "list"):
         return dispatch_change(path, change)
     operation = str(change.get("action", path.removeprefix("/")))[:80]
     destination = str(change.get("destination", change.get("source", "NPM" if path.startswith("/npm") else "DDNS" if "ddns" in path else "Editor")))[:260]
     names = change.get("original_name", change.get("name", change.get("names", "")))
+    if path == "/provider-commit":
+        with providers.LOCK:
+            plan = providers.PLANS.get(change.get("plan_id"), {})
+            operation = "provider-" + str(plan.get("candidate", {}).get("action", "commit"))
+            destination = "provider:" + str(plan.get("id", "unknown"))
+            names = plan.get("candidate", {}).get("name", "")
     if path == "/internal-hostname":
         destination = ", ".join(str(value) for value in change.get("targets", []))
     if isinstance(names, list):
@@ -1133,18 +1140,49 @@ def guarded_demo_write(path, change):
         return result
 
 
+def guard_provider_ddns(ident, name):
+    """Do not let an independently configured DNS adapter fight an existing updater."""
+    with providers.LOCK:
+        connection = providers.load().get(ident)
+    if not connection or connection.get("provider") != "desec" or not os.getenv("DDNS_STATUS_URL"):
+        return
+    status = ddns_status()
+    if status.get("error"):
+        raise ValueError("DDNS status is unavailable. Reconnect it before changing public DNS.")
+    if str(name).lower().rstrip(".") in ddns_tracked_names(status):
+        raise ValueError("This hostname is managed by DDNS. Stop tracking it before editing through this adapter.")
+
+
 def dispatch_change(path, change):
     global REQUIRE_PASSWORD
     if path == "/connections":
         return save_connections(change)
+    if path == "/provider-test":
+        if DEMO: raise ValueError("Real provider connections are disabled in the sample environment.")
+        return providers.configure(change, False)
     password = change.pop("password", "")
     with DEMO_LOCK:
-        read_only = path == "/npm-certificate" and change.get("action") == "list"
-        if (password_required() and not read_only) or path in ("/demo-admin", "/live-admin", "/ddns-admin", "/npm-account"):
+        read_only = path in ("/provider-preview", "/provider-compatibility") or path == "/npm-certificate" and change.get("action") == "list"
+        if (password_required() and not read_only) or path in ("/demo-admin", "/live-admin", "/ddns-admin", "/npm-account", "/provider-save", "/provider-disconnect"):
             if not isinstance(password, str) or not hmac.compare_digest(
                 password.encode(), CONFIRMATION_KEY.encode()
             ):
                 raise PermissionError("Administrator password confirmation failed.")
+        if path == "/provider-compatibility":
+            return providers.compatibility(change.get("choices"))
+        if path == "/provider-save":
+            if DEMO: raise ValueError("Real provider connections are disabled in the sample environment.")
+            return providers.configure(change, True)
+        if path == "/provider-disconnect":
+            return providers.disconnect(change.get("id"))
+        if path == "/provider-preview":
+            candidate = change.get("change", {})
+            guard_provider_ddns(change.get("id"), candidate.get("name", ""))
+            return providers.prepare(change.get("id"), candidate, PROTECTED_DOMAINS + tuple(PROTECTED))
+        if path == "/provider-commit":
+            plan = providers.PLANS.get(change.get("plan_id"), {})
+            guard_provider_ddns(plan.get("id"), plan.get("candidate", {}).get("name", ""))
+            return providers.commit(change.get("plan_id"))
         if path in ("/demo-admin", "/live-admin"):
             required = change["required"]
             if not isinstance(required, bool):
@@ -1294,6 +1332,19 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(200, {"ok": True})
         if not self.authorized():
             return
+        if self.path == "/provider-ui.js":
+            return self.send(200, Path(__file__).with_name("provider-ui.js").read_bytes(), "application/javascript; charset=utf-8")
+        if self.path == "/provider-catalog":
+            return self.send(200, providers.catalog())
+        if self.path == "/provider-connections":
+            return self.send(200, {"connections": [] if DEMO else providers.list_configs(), "live_write": LIVE_WRITE, "demo": DEMO})
+        if urlsplit(self.path).path == "/provider-inventory":
+            try:
+                if DEMO: raise ValueError("Real provider connections are disabled in the sample environment.")
+                ident=parse_qs(urlsplit(self.path).query).get("id", [""])[0]
+                return self.send(200, providers.public_inventory(ident))
+            except (ValueError, KeyError, TypeError, OSError):
+                return self.send(400, {"error": "Provider inventory unavailable. Verify the saved connection and refresh."})
         if self.path == "/":
             self.send(200, Path(__file__).with_name("index.html").read_bytes(), "text/html; charset=utf-8")
         elif self.path in ("/activity", "/recent-publishes") and LIVE_WRITE:
@@ -1343,13 +1394,13 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         if not self.authorized():
             return
-        allowed = {"/preview"}
+        allowed = {"/preview", "/provider-compatibility"}
         if not DEMO:
-            allowed.update(("/connections", "/checks", "/npm-account"))
+            allowed.update(("/connections", "/checks", "/npm-account", "/provider-test", "/provider-save", "/provider-disconnect", "/provider-preview"))
         if DEMO:
             allowed.update(("/demo-change", "/demo-ddns", "/demo-sync", "/demo-admin"))
         if LIVE_WRITE:
-            allowed.update(("/live-change", "/live-admin", "/ddns-admin", "/live-ddns", "/ddns-remove", "/npm-delete", "/npm-account", "/npm-save", "/npm-certificate", "/internal-hostname", "/live-sync", "/live-import"))
+            allowed.update(("/live-change", "/live-admin", "/ddns-admin", "/live-ddns", "/ddns-remove", "/npm-delete", "/npm-account", "/npm-save", "/npm-certificate", "/internal-hostname", "/live-sync", "/live-import", "/provider-commit"))
         if self.path not in allowed:
             return self.send(404, {"error": "Page not found"})
         if self.path != "/preview" and self.headers.get_content_type() != "application/json":

@@ -1,3 +1,31 @@
+# ARC 1.14.0 final review — December 7, 2026
+
+The provider expansion keeps service roles independent, preserves default choices,
+and marks experimental versus planned integrations. Service setup is a separate
+workspace; administrator settings retain existing workflows. Both the UI and docs
+state that alternative integrations have not been live-tested and invite feedback.
+
+Fixed in final review: normalize AdGuard CNAME values before duplicate comparison;
+block deSEC edits to known DDNS-managed names, or when configured DDNS status is
+unavailable. New assertions cover both cases. Credentials remain redacted, writes
+disabled by default, and review tokens expire after five minutes and are one-use.
+
+Validation includes all existing regressions, provider contract fixtures and isolated
+HTTP guardrails; browser setup/compatibility flows and mobile layout; Python/JS syntax;
+Compose parsing and byte-for-byte inline source parity. No live alternative-service
+instances exist in the user's environment. No real provider writes, fresh Docker
+build, certificate issuance or TEST lab deployment are claimed.
+
+Recommended next: run the prepared isolated TEST lab; validate one provider at a
+time, including timeout/recovery and restart persistence. deSEC needs a delegated
+test zone. Then integrate validated adapters into the role-specific inventory pages,
+add provider-aware CSV/bulk workflows, and implement guided first-run onboarding.
+Keep experimental labels until live validation is recorded per provider/version.
+
+The earlier visual and workflow evaluation follows for context.
+
+---
+
 # ARC 1.13.0 evaluation — December 7, 2026
 
 ## Aesthetic evaluation
