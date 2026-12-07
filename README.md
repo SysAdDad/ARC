@@ -94,7 +94,7 @@ control. Caddy uses ETag/If-Match. No automatic blind retry follows an uncertain
 
 ## Historical snapshots
 
-See [HISTORY.md](HISTORY.md) for the recovered change trail and sanitized archival
+See [HISTORY.md](HISTORY.md) for the development change trail and historical
 downloads. Historical snapshots are not recommended installations.
 
 ## Beta scope and feedback
