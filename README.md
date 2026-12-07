@@ -19,8 +19,16 @@ Other providers shown as planned do not have connection adapters yet.
 5. Run `docker compose up -d --build`.
 6. Open `http://HOST:PORT/`; sign in as `admin` with your chosen password.
 
-For Arcane use `compose.arcane.yaml`, which embeds the application sources.
-Regenerate it with `python3 scripts/render_arcane_compose.py` after source changes.
+For Arcane use `compose.arcane.yaml`. Its short build definition downloads the
+public source at the pinned `v1.14.0-beta.1` release tag and uses its Dockerfile;
+application code is not embedded in the Compose file. The Docker host needs
+outbound access to GitHub and the base-image/package registries for the build.
+Set `ARC_ADMIN_PASSWORD` in the project's environment before starting it.
+
+This recipe follows a published release, not the private development branch.
+For a development checkout use `compose.yaml` beside the full repository source.
+The renderer `python3 scripts/render_arcane_compose.py` reproduces the compact
+recipe; update its source reference only after that public release tag exists.
 No prebuilt image is promised. No provider credentials or runtime state are shipped.
 The container, volume and network retain TEST names for isolated evaluation.
 

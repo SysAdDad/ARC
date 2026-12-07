@@ -1,5 +1,11 @@
 # Changelog
 
+## Packaging correction
+
+- Replace embedded Base64 application sources in the Arcane recipe with a compact build from the published 1.14.0 Beta 1 Git tag.
+- Preserve existing TEST resource names, storage and write safeguards.
+
+
 ## 1.14.0 Beta 1 — independent provider choices
 
 - Add independent service roles and optional/skip onboarding with provider-specific requirements.
