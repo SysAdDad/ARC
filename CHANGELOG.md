@@ -1,3 +1,10 @@
+## 1.16.0 — Configuration imports and connection feedback
+
+- Name import choices and template downloads after the expected files.
+- Import, test and save DDNS status connections; read existing updater entries without replacing updater configuration.
+- Show green checks/red Xs with readable connection names, failure explanations and explicit test-only/save outcomes.
+- Keep DDNS status access separate from restricted-helper enrollment readiness.
+
 # Changelog
 
 ## Production deployment defaults

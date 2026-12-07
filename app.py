@@ -144,7 +144,10 @@ def save_connections(change):
                 with os.fdopen(os.open(temp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as file:
                     json.dump({**old, **updates}, file)
                 temp.replace(CONNECTIONS); old.update(updates)
-            return {"verified": {k: "error" not in v for k,v in results.items()}, "saved": saved}
+            return {"verified": {k: "error" not in v for k,v in results.items()}, "saved": saved,
+                    "checks": [{"name": pi_settings(k)["name"] if k in PIS else k.replace("cloudflare:", "Cloudflare · "),
+                                "ok": "error" not in v, "detail": v.get("error", "Read access verified.")}
+                               for k, v in results.items()]}
         finally:
             for key in updates:
                 if key not in old: os.environ.pop(key, None)
@@ -184,8 +187,46 @@ class DdnsStatusParser(HTMLParser):
             self.rows.append(self.row)
 
 
-def ddns_status():
-    url = os.getenv("DDNS_STATUS_URL", "")
+DDNS_CONNECTION = Path("/state/ddns-connection.json")
+
+
+def ddns_connection_info():
+    config = {"status_url": os.getenv("DDNS_STATUS_URL", ""),
+              "enrollment_host": os.getenv("DDNS_ENROLL_HOST", "")}
+    if DDNS_CONNECTION.exists():
+        config.update(json.loads(DDNS_CONNECTION.read_text()))
+    config["helper_ready"] = bool(config["enrollment_host"]) and all(
+        Path("/state", name).is_file() for name in ("ddns-enroll-key", "ddns-known-hosts"))
+    return config
+
+
+def ddns_connection_change(change):
+    config = {key: change.get(key, "") for key in ("status_url", "enrollment_host")}
+    if any(not isinstance(value, str) for value in config.values()):
+        raise ValueError("DDNS connection fields must be text.")
+    config = {key: value.strip() for key, value in config.items()}
+    url = urlsplit(config["status_url"])
+    if url.scheme not in ("http", "https") or not url.hostname or url.username is not None or url.password is not None or url.query or url.fragment:
+        raise ValueError("Enter an HTTP(S) DDNS status URL without credentials, query parameters or a fragment.")
+    url.port
+    host = config["enrollment_host"]
+    if host and (len(host) > 253 or not re.fullmatch(r"(?:[a-zA-Z0-9_][a-zA-Z0-9_.-]*@)?[a-zA-Z0-9][a-zA-Z0-9.-]*", host)):
+        raise ValueError("Use a hostname or user@hostname for the enrollment host; SSH options are not accepted.")
+    result = ddns_status(config["status_url"])
+    if result.get("error"):
+        return {"ok": False, "saved": False, "error": result["error"]}
+    saved = change.get("save") is True
+    if saved:
+        temp = DDNS_CONNECTION.with_suffix(".tmp")
+        with os.fdopen(os.open(temp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as file:
+            json.dump(config, file)
+        temp.replace(DDNS_CONNECTION)
+    return {"ok": True, "saved": saved, "count": len(result["rows"]),
+            "helper_ready": bool(host) and all(Path("/state", name).is_file() for name in ("ddns-enroll-key", "ddns-known-hosts"))}
+
+
+def ddns_status(url=None):
+    url = ddns_connection_info()["status_url"] if url is None else url
     if not url:
         return {"error": "DDNS Updater connection is not configured."}
     parser = DdnsStatusParser()
@@ -201,8 +242,10 @@ def ddns_status():
                  "status": row["Update Status"]} for row in parser.rows]
         if not rows:
             raise ValueError("No status rows")
+    except HTTPError as error:
+        return {"error": "DDNS status returned HTTP " + str(error.code) + ". Check the URL and access permissions."}
     except (OSError, ValueError, KeyError):
-        return {"error": "Could not read DDNS Updater status."}
+        return {"error": "Could not read DDNS Updater status. Check the URL, network access and that this is a DDNS Updater status page."}
     return {"rows": rows}
 
 
@@ -230,7 +273,7 @@ DDNS_DEFAULT = Path("/state/ddns-auto-enroll")
 
 
 def ddns_write_enabled():
-    return LIVE_WRITE and bool(os.getenv("DDNS_ENROLL_HOST"))
+    return LIVE_WRITE and ddns_connection_info()["helper_ready"]
 
 
 def ddns_auto_enroll():
@@ -263,7 +306,7 @@ def run_ddns_command(change):
     args = ["ssh", "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=yes",
             "-o", "IdentitiesOnly=yes", "-o", "ConnectTimeout=5",
             "-o", "UserKnownHostsFile=/state/ddns-known-hosts",
-            "-i", "/state/ddns-enroll-key", "--", os.environ["DDNS_ENROLL_HOST"]]
+            "-i", "/state/ddns-enroll-key", "--", ddns_connection_info()["enrollment_host"]]
     try:
         response = subprocess.run(args, input=json.dumps(change),
             capture_output=True, text=True, check=True, timeout=50)
@@ -870,8 +913,12 @@ def inventory():
             else:
                 rows = list(cloudflare(zones[target.split(":", 1)[1]]))
             result[target] = {"rows": rows}
+        except HTTPError as error:
+            result[target] = {"error": "HTTP " + str(error.code) + ". Check credentials and service permissions."}
+        except (TimeoutError, socket.timeout):
+            result[target] = {"error": "Connection timed out. Check the address and network access."}
         except Exception:
-            result[target] = {"error": "Inventory unavailable. Check connection and credentials."}
+            result[target] = {"error": "Could not read records. Check the service URL, credentials and network access."}
     return result
 
 
@@ -1129,7 +1176,7 @@ def guarded_demo_write(path, change):
             with audit_connection() as database:
                 database.execute("UPDATE activity SET status = ? WHERE id = ?", ("Failed", entry))
             raise
-        status = "Completed"
+        status = "Failed" if result.get("ok") is False or path == "/connections" and not all(result.get("verified", {}).values()) else "Completed"
         if (result.get("enrollment_failed") or result.get("proxy_created") is False or
             result.get("verified") is False or
             isinstance(result.get("results"), list) and any(not row.get("ok") for row in result["results"]) or
@@ -1144,7 +1191,7 @@ def guard_provider_ddns(ident, name):
     """Do not let an independently configured DNS adapter fight an existing updater."""
     with providers.LOCK:
         connection = providers.load().get(ident)
-    if not connection or connection.get("provider") != "desec" or not os.getenv("DDNS_STATUS_URL"):
+    if not connection or connection.get("provider") != "desec" or not ddns_connection_info()["status_url"]:
         return
     status = ddns_status()
     if status.get("error"):
@@ -1157,6 +1204,12 @@ def dispatch_change(path, change):
     global REQUIRE_PASSWORD
     if path == "/connections":
         return save_connections(change)
+    if path == "/ddns-connection":
+        password = change.get("password", "")
+        if not isinstance(password, str) or not hmac.compare_digest(password.encode(), KEY.encode()):
+            raise PermissionError("Administrator password confirmation failed.")
+        with DEMO_LOCK:
+            return ddns_connection_change(change)
     if path == "/provider-test":
         if DEMO: raise ValueError("Real provider connections are disabled in the sample environment.")
         return providers.configure(change, False)
@@ -1360,6 +1413,8 @@ class Handler(BaseHTTPRequestHandler):
         elif self.path == "/npm-account" and not DEMO:
             with DEMO_LOCK:
                 self.send(200, npm_account_info())
+        elif self.path == "/ddns-connection" and not DEMO:
+            self.send(200, ddns_connection_info())
         elif self.path == "/connections" and not DEMO:
             with DEMO_LOCK:
                 self.send(200, connection_info())
@@ -1374,7 +1429,7 @@ class Handler(BaseHTTPRequestHandler):
                            "piholes": connection_info()["piholes"]}
                 if not DEMO:
                     payload["ddns_write"] = ddns_write_enabled()
-                    payload["ddns_configured"] = bool(os.getenv("DDNS_STATUS_URL"))
+                    payload["ddns_configured"] = bool(ddns_connection_info()["status_url"])
                     payload["ddns_auto"] = ddns_auto_enroll()
                     payload["ddns"] = ddns_status()
                     payload["npm"] = npm_routes()
@@ -1396,7 +1451,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         allowed = {"/preview", "/provider-compatibility"}
         if not DEMO:
-            allowed.update(("/connections", "/checks", "/npm-account", "/provider-test", "/provider-save", "/provider-disconnect", "/provider-preview"))
+            allowed.update(("/ddns-connection", "/connections", "/checks", "/npm-account", "/provider-test", "/provider-save", "/provider-disconnect", "/provider-preview"))
         if DEMO:
             allowed.update(("/demo-change", "/demo-ddns", "/demo-sync", "/demo-admin"))
         if LIVE_WRITE:

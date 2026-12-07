@@ -9,7 +9,7 @@ async function providerRequest(path,data){
   const result=await response.json();if(!response.ok)throw Error(result.error||'Provider request failed.');return result;
 }
 function providerDefinition(id){return providerCatalog?.providers.find(p=>p.id===id);}
-function providerMessage(id,error){providerNode(id).textContent=error?.message||error;}
+function providerMessage(id,error){if(id==='provider-connection-status')connectionResult(id,error instanceof Error?'fail':'pass',(error instanceof Error?'Failed: ':'✓ ')+(error?.message||error));else providerNode(id).textContent=error?.message||error;}
 function providerInvalidate(){providerPlan=null;providerNode('provider-commit').disabled=true;providerNode('provider-preview').textContent='';}
 function providerRenderFields(){
   const kind=providerNode('provider-kind').value,definition=providerDefinition(kind),ready=providerImplemented.has(kind);

@@ -127,3 +127,18 @@ repository. Those ports are not changed by the production default.
 Previously published release ZIPs and tags retain their original recipes. Use
 the current repository recipes for the new default, or explicitly remap an older
 recipe's host port. Do not replace an existing settings volume while changing ports.
+
+## Configuration imports and connection results
+
+In **Settings → Configuration → Import file**, choose the filename matching your file:
+
+- `cloudflare-configuration.csv`: Cloudflare domains and Zone IDs; token entered separately.
+- `pi-hole-configuration.csv`: Pi-hole names and URLs; app passwords entered separately.
+- `nginx-proxy-manager-configuration.csv`: NPM management URL; service-account credentials entered separately.
+- `cloudflare-zones.json`: domain-to-Zone-ID mapping; format validation stages it for Test and save.
+- `ddns-connection.json`: `status_url` and optional `enrollment_host`. Reads the existing updater inventory; does not import or replace its `config.json`.
+- `dns-import.csv`: DNS-record additions/updates, reviewed before commit.
+
+A green check means the stated test/preview passed; a red X includes a short failure reason. Test-only does not save. Test and save preserves the previous settings if access verification fails. Provider tests verify read access, not permission to perform every write.
+
+DDNS status access and SSH enrollment are separate. Importing DDNS connection JSON does not install keys or the restricted helper. Enrollment remains unavailable until the host helper, private key and trusted-host file are installed; status checks never change tracked entries. Keep private recovery files out of public repositories.
