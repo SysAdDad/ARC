@@ -1,5 +1,13 @@
 # Changelog
 
+## Production deployment defaults
+
+- Default the production host listener to 8008; retain internal port 8090.
+- Add ARC_PORT/ARC_BIND_IP with compatibility for legacy environment names.
+- Add a fresh-production recipe using separate ARC resource names and pinned 1.15.0 application source.
+- Keep development on 18092 and user testing on 18095. Existing release assets remain unchanged.
+
+
 ## 1.15.0 Beta 1 — container manager choices
 
 - Keep Arcane as the default; add independent Portainer, Dockge and Docker Compose setup guidance with prerequisites.

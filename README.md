@@ -12,14 +12,14 @@ Other providers shown as planned do not have connection adapters yet.
 
 ## Install with Docker Compose
 
-1. Clone `https://github.com/SysAdDad/ARC.git` and check out `v1.15.0-beta.1`.
+1. Clone the `main` branch of `https://github.com/SysAdDad/ARC.git` for the current deployment recipes. The production recipe pins the application source to `v1.15.0-beta.1`.
 2. Copy `.env.example` to `.env` and choose a strong `ARC_ADMIN_PASSWORD`.
-3. Choose `ARC_TEST_BIND_IP` and an unused `ARC_TEST_PORT` (default `18092`).
-4. Keep `ARC_TEST_ENABLE_WRITES=0` for initial setup and inspection.
-5. Run `docker compose up -d --build`.
+3. Choose `ARC_BIND_IP` and an unused `ARC_PORT` (default `8008`).
+4. Keep `ARC_ENABLE_WRITES=0` for initial setup and inspection.
+5. For a fresh production instance run `docker compose -f compose.production.yaml up -d --build`.
 6. Open `http://HOST:PORT/`; sign in as `admin` with your chosen password.
 
-For Arcane use `compose.arcane.yaml`. Its short build definition downloads the
+For a fresh production Arcane project use `compose.production.yaml` (container `ARC`, volume `ARC-settings`). For existing installations keep the recipe and volume names you already use; `compose.arcane.yaml` remains available with its legacy TEST resource names. Its short build definition downloads the
 public source at the pinned `v1.15.0-beta.1` release tag and uses its Dockerfile;
 application code is not embedded in the Compose file. The Docker host needs
 outbound access to GitHub and the base-image/package registries for the build.
@@ -108,3 +108,22 @@ has yet been selected for this repository.
 
 Development: https://github.com/SysAdDad/ARC-DEV (private).
 Production beta releases: https://github.com/SysAdDad/ARC.
+
+## Port settings and repository roles
+
+New production deployments default to **8008** on the host; ARC still listens on
+**8090 inside the container**. Set `ARC_PORT` to remap the host port. Set
+`ARC_BIND_IP` to the host address you intend to publish. The recipes accept the
+older `ARC_TEST_PORT`, `ARC_TEST_BIND_IP` and `ARC_TEST_ENABLE_WRITES` variables
+when their newer equivalents are not set; an explicit `ARC_PORT` takes priority.
+Existing explicit port choices are not automatically changed.
+
+`SysAdDad/ARC` is the public production repository (`main`; application releases
+are tagged). `SysAdDad/ARC-DEV` is private development (`dev`). Development uses
+port **18092** and fresh-user testing uses **18095**, with separate Compose recipes
+and volumes. Test is an instance of a development candidate, not a third GitHub
+repository. Those ports are not changed by the production default.
+
+Previously published release ZIPs and tags retain their original recipes. Use
+the current repository recipes for the new default, or explicitly remap an older
+recipe's host port. Do not replace an existing settings volume while changing ports.

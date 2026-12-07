@@ -10,12 +10,12 @@ services:
       BIND: 0.0.0.0
       EDITOR_PASSWORD: ${ARC_ADMIN_PASSWORD:-}
       DEMO: "0"
-      LIVE_WRITE: ${ARC_TEST_ENABLE_WRITES:-0}
+      LIVE_WRITE: ${ARC_ENABLE_WRITES:-${ARC_TEST_ENABLE_WRITES:-0}}
       CF_ZONES: "{}"
       ARC_PROTECTED_DOMAINS: ${ARC_PROTECTED_DOMAINS:-ad.example.test}
       ARC_PROTECTED_NAMES: ${ARC_PROTECTED_NAMES:-}
     ports:
-      - "${ARC_TEST_BIND_IP:-127.0.0.1}:${ARC_TEST_PORT:-18092}:8090"
+      - "${ARC_BIND_IP:-${ARC_TEST_BIND_IP:-127.0.0.1}}:${ARC_PORT:-${ARC_TEST_PORT:-8008}}:8090"
     volumes:
       - arc-test-settings:/state
     read_only: true
