@@ -2,7 +2,7 @@ name: arc-test
 services:
   arc-test:
     container_name: ARC-TEST
-    image: arc-test:1.15.0
+    image: arc-test:1.16.0
     pull_policy: never
     environment:
       BIND: 0.0.0.0

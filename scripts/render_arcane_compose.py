@@ -2,8 +2,8 @@
 from pathlib import Path
 
 BASE = Path(__file__).resolve().parents[1]
-# Change only after the corresponding public release tag exists.
-SOURCE_REF = "v1.15.0-beta.1"
+# Pin an immutable public application source commit.
+SOURCE_REF = "9695e839d15a398206027d3bdd6c8c2beb047753"
 compose = (BASE / "compose.yaml").read_text().replace(
     "    build: .\n",
     "    pull_policy: build\n    build:\n"
