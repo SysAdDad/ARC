@@ -4,7 +4,8 @@ services:
     container_name: ARC
     image: arc:1.18.2-beta.1
     pull_policy: build
-    build: .
+    build:
+      context: https://github.com/SysAdDad/ARC.git#ce23f01c330315c4c5da56e8985cda7f8059a8c4
     environment:
       BIND: 0.0.0.0
       EDITOR_PASSWORD: ${ARC_ADMIN_PASSWORD:-}
