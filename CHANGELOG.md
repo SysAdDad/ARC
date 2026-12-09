@@ -1,3 +1,17 @@
+## 1.17.1-dev.1 — Instance identification
+
+- Show DEV beside the SysAdDad endorsement on the development instance.
+- Backport a TEST designation to the existing user-test build without changing its setup workflow.
+- Keep production unmarked and preserve all logo artwork.
+
+## 1.17.0-dev.2 — Guided service creation
+
+- Land on Add a service after setup, with purpose-specific backend, DNS, proxy and certificate fields.
+- Coordinate selected DNS/proxy/DDNS entries through one reviewed, one-use plan.
+- Use generic navigation labels and list configured services by role.
+- Keep local services direct to their backend and show ports in access links.
+- Recheck destination state, prevent duplicate creation, and report partial failures without automatic retries.
+
 ## 1.16.0 — Configuration imports and connection feedback
 
 - Name import choices and template downloads after the expected files.
@@ -9,10 +23,16 @@
 
 ## Production deployment defaults
 
-- Default the production host listener to 8008; retain internal port 8090.
-- Add ARC_PORT/ARC_BIND_IP with compatibility for legacy environment names.
-- Add a fresh-production recipe using separate ARC resource names and pinned 1.15.0 application source.
-- Keep development on 18092 and user testing on 18095. Existing release assets remain unchanged.
+- Set the separate production recipe to host port 8008, retaining internal port 8090.
+- Preserve active development/test recipes at 18092 and 18095.
+- Document public ARC/main versus private ARC-DEV/dev and the shared candidate used by user testing.
+
+
+## 1.16.0 development candidate 1
+
+- Add installation-local first-run guidance and saved setup progress.
+- Separate advanced development and empty new-user test deployments.
+- Keep all connection validation, provider write guards and production settings intact.
 
 
 ## 1.15.0 Beta 1 — container manager choices

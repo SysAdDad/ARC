@@ -1,11 +1,10 @@
-name: arc-test
+name: arc
 services:
-  arc-test:
-    container_name: ARC-TEST
-    image: arc-test:1.16.0
+  arc:
+    container_name: ARC
+    image: arc:1.18.2-beta.1
     pull_policy: build
-    build:
-      context: https://github.com/SysAdDad/ARC.git#9695e839d15a398206027d3bdd6c8c2beb047753
+    build: .
     environment:
       BIND: 0.0.0.0
       EDITOR_PASSWORD: ${ARC_ADMIN_PASSWORD:-}
@@ -17,7 +16,7 @@ services:
     ports:
       - "${ARC_BIND_IP:-${ARC_TEST_BIND_IP:-127.0.0.1}}:${ARC_PORT:-${ARC_TEST_PORT:-8008}}:8090"
     volumes:
-      - arc-test-settings:/state
+      - arc-settings:/state
     read_only: true
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
@@ -28,8 +27,8 @@ services:
       retries: 3
     restart: unless-stopped
 volumes:
-  arc-test-settings:
-    name: ARC-TEST-settings
+  arc-settings:
+    name: ARC-settings
 networks:
   default:
-    name: ARC-TEST-network
+    name: ARC-network

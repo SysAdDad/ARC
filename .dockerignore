@@ -6,3 +6,7 @@
 !providers.py
 !provider-catalog.json
 !provider-ui.js
+!onboarding.py
+!setup-wizard.js
+!service_workflow.py
+!service-workflow.js

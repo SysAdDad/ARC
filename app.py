@@ -1,3 +1,6 @@
+import service_workflow
+import tempfile
+import onboarding
 import csv
 import providers
 import hmac
@@ -195,6 +198,8 @@ def ddns_connection_info():
               "enrollment_host": os.getenv("DDNS_ENROLL_HOST", "")}
     if DDNS_CONNECTION.exists():
         config.update(json.loads(DDNS_CONNECTION.read_text()))
+    config["key_present"] = Path("/state/ddns-enroll-key").is_file()
+    config["trusted_host_present"] = Path("/state/ddns-known-hosts").is_file()
     config["helper_ready"] = bool(config["enrollment_host"]) and all(
         Path("/state", name).is_file() for name in ("ddns-enroll-key", "ddns-known-hosts"))
     return config
@@ -212,11 +217,32 @@ def ddns_connection_change(change):
     host = config["enrollment_host"]
     if host and (len(host) > 253 or not re.fullmatch(r"(?:[a-zA-Z0-9_][a-zA-Z0-9_.-]*@)?[a-zA-Z0-9][a-zA-Z0-9.-]*", host)):
         raise ValueError("Use a hostname or user@hostname for the enrollment host; SSH options are not accepted.")
+    credentials = {}
+    for field, filename, limit in (("private_key", "ddns-enroll-key", 16384), ("known_hosts", "ddns-known-hosts", 65536)):
+        value = change.get(field, "")
+        if not isinstance(value, str) or len(value.encode()) > limit:
+            raise ValueError("Invalid DDNS credential file size or format.")
+        if value: credentials[filename] = value
+    if credentials:
+        if not host: raise ValueError("Enter the restricted enrollment host before importing tracking credentials.")
+        with tempfile.TemporaryDirectory(dir=DDNS_CONNECTION.parent) as directory:
+            for filename, value in credentials.items():
+                path = Path(directory, filename); path.write_text(value); path.chmod(0o600)
+                args = ["ssh-keygen", "-y", "-P", "", "-f", str(path)] if filename == "ddns-enroll-key" else ["ssh-keygen", "-F", host.split('@')[-1], "-f", str(path)]
+                try:
+                    subprocess.run(args, capture_output=True, check=True, timeout=5)
+                except (OSError, subprocess.SubprocessError):
+                    raise ValueError("Use an unencrypted restricted SSH private key and a trusted-host file containing the enrollment host. Never upload your general-purpose administrator key.") from None
     result = ddns_status(config["status_url"])
     if result.get("error"):
         return {"ok": False, "saved": False, "error": result["error"]}
     saved = change.get("save") is True
     if saved:
+        for filename, value in credentials.items():
+            path = DDNS_CONNECTION.parent / filename
+            temp_key = path.with_suffix('.tmp')
+            with os.fdopen(os.open(temp_key, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as file: file.write(value)
+            temp_key.replace(path)
         temp = DDNS_CONNECTION.with_suffix(".tmp")
         with os.fdopen(os.open(temp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as file:
             json.dump(config, file)
@@ -277,7 +303,7 @@ def ddns_write_enabled():
 
 
 def ddns_auto_enroll():
-    return ddns_write_enabled() and DDNS_DEFAULT.exists() and DDNS_DEFAULT.read_text() == "on"
+    return ddns_write_enabled() and (not DDNS_DEFAULT.exists() or DDNS_DEFAULT.read_text() == "on")
 
 
 def enroll_cloudflare_record(zone, name):
@@ -297,7 +323,18 @@ def enroll_cloudflare_record(zone, name):
     record = records[0]
     run_ddns_command({"name": name, "zone": zone, "zone_id": zones[zone],
                       "ttl": record["ttl"], "proxied": record["proxied"]})
-    return {"ok": True, "verified": name in ddns_tracked_names(ddns_status())}
+    # Updater restarts before its status page lists the new record. Allow that startup window.
+    deadline = time.monotonic() + 12
+    while True:
+        status = ddns_status()
+        matching = [row for row in status.get("rows", []) if row["name"] == name and row["provider"].lower() == "cloudflare"]
+        if any(row["status"].startswith(("Up to date", "Success")) for row in matching):
+            return {"ok": True, "verified": True}
+        if any(row["status"].startswith("Failure") for row in matching):
+            return {"ok": False, "verified": False, "error": "DDNS Updater reports an update failure. Check its Cloudflare token scope and record status."}
+        if time.monotonic() >= deadline: break
+        time.sleep(0.5)
+    return {"ok": True, "verified": False, "pending": True}
 
 
 def run_ddns_command(change):
@@ -323,8 +360,14 @@ def remove_ddns(name):
     if name not in ddns_tracked_names(status):
         raise ValueError("Refresh the DDNS list before retrying.")
     run_ddns_command({"action": "unenroll", "name": name})
-    status = ddns_status()
-    return {"ok": True, "verified": not status.get("error") and name not in ddns_tracked_names(status)}
+    deadline = time.monotonic() + 12
+    while True:
+        status = ddns_status()
+        if not status.get("error") and name not in ddns_tracked_names(status):
+            return {"ok": True, "verified": True}
+        if time.monotonic() >= deadline: break
+        time.sleep(0.5)
+    return {"ok": True, "verified": False, "pending": True}
 
 
 def live_change(change):
@@ -842,6 +885,9 @@ def npm_save_route(change):
                 data["certificate_id"] = cert_id
             elif mode != "none":
                 raise ValueError("Choose a certificate option.")
+        if change.get("generated"):
+            data.update(ssl_forced=bool(data.get("certificate_id")), allow_websocket_upgrade=change.get("websocket", True) is True)
+        if change.get("stage_disabled") is True: data["enabled"] = False
         result = request(endpoint, headers, data, method="POST")
     elif action == "edit":
         if type(change["id"]) is not int or change["id"] < 1:
@@ -1146,7 +1192,7 @@ def activity_log(recent=False):
 
 
 def guarded_demo_write(path, change):
-    if DEMO or path in ("/provider-test", "/provider-preview", "/provider-compatibility") or (path == "/npm-certificate" and change.get("action") == "list"):
+    if DEMO or path in ("/service-preview", "/provider-test", "/provider-preview", "/provider-compatibility") or (path == "/npm-certificate" and change.get("action") == "list"):
         return dispatch_change(path, change)
     operation = str(change.get("action", path.removeprefix("/")))[:80]
     destination = str(change.get("destination", change.get("source", "NPM" if path.startswith("/npm") else "DDNS" if "ddns" in path else "Editor")))[:260]
@@ -1157,6 +1203,13 @@ def guarded_demo_write(path, change):
             operation = "provider-" + str(plan.get("candidate", {}).get("action", "commit"))
             destination = "provider:" + str(plan.get("id", "unknown"))
             names = plan.get("candidate", {}).get("name", "")
+    if path == "/service-stage-proxy":
+        names = change.get("name", "")
+        destination = "NPM disabled route"
+    if path == "/service-commit":
+        plan = service_workflow.PLANS.get(change.get("plan_id"), {})
+        names = plan.get("name", "")
+        destination = "Coordinated service"
     if path == "/internal-hostname":
         destination = ", ".join(str(value) for value in change.get("targets", []))
     if isinstance(names, list):
@@ -1202,6 +1255,8 @@ def guard_provider_ddns(ident, name):
 
 def dispatch_change(path, change):
     global REQUIRE_PASSWORD
+    if path == "/service-preview":
+        return service_workflow.make_plan(globals(), change)
     if path == "/connections":
         return save_connections(change)
     if path == "/ddns-connection":
@@ -1215,12 +1270,16 @@ def dispatch_change(path, change):
         return providers.configure(change, False)
     password = change.pop("password", "")
     with DEMO_LOCK:
-        read_only = path in ("/provider-preview", "/provider-compatibility") or path == "/npm-certificate" and change.get("action") == "list"
-        if (password_required() and not read_only) or path in ("/demo-admin", "/live-admin", "/ddns-admin", "/npm-account", "/provider-save", "/provider-disconnect"):
+        read_only = path in ("/service-preview", "/provider-preview", "/provider-compatibility") or path == "/npm-certificate" and change.get("action") == "list"
+        if (password_required() and not read_only) or path in ("/demo-admin", "/live-admin", "/ddns-admin", "/npm-account", "/provider-save", "/provider-disconnect", "/service-stage-proxy"):
             if not isinstance(password, str) or not hmac.compare_digest(
                 password.encode(), CONFIRMATION_KEY.encode()
             ):
                 raise PermissionError("Administrator password confirmation failed.")
+        if path == "/service-stage-proxy":
+            return service_workflow.stage_proxy(globals(), change)
+        if path == "/service-commit":
+            return service_workflow.commit(globals(), change.get("plan_id"))
         if path == "/provider-compatibility":
             return providers.compatibility(change.get("choices"))
         if path == "/provider-save":
@@ -1356,6 +1415,19 @@ def demo_sync(change):
         return len(rows)
 
 
+
+def render_index():
+    html = Path(__file__).with_name("index.html").read_text()
+    label = os.getenv("ARC_ENVIRONMENT", "").strip().upper()
+    badge = ""
+    if label in ("DEV", "TEST"):
+        description = "Development" if label == "DEV" else "Test"
+        badge = '<span class="instance-mark instance-mark-' + label.lower() + '" title="' + description + ' instance">' + label + '</span>'
+        html = html.replace('aria-label="ARC — Address &amp; Record Console, by SysAdDad"',
+                            'aria-label="ARC — Address &amp; Record Console, by SysAdDad · ' + label + '"', 1)
+    return html.replace("<!--ARC_INSTANCE_BADGE-->", badge).encode("utf-8")
+
+
 class Handler(BaseHTTPRequestHandler):
     def send(self, status, body, content_type="application/json"):
         data = json.dumps(body).encode() if content_type == "application/json" else body
@@ -1385,6 +1457,29 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(200, {"ok": True})
         if not self.authorized():
             return
+        if self.path == "/service-workflow.js":
+            return self.send(200, Path(__file__).with_name("service-workflow.js").read_bytes(), "application/javascript; charset=utf-8")
+        if self.path == "/service-options":
+            with DEMO_LOCK:
+                return self.send(200, service_workflow.options(globals()))
+        if self.path == "/setup-wizard.js":
+            return self.send(200, Path(__file__).with_name("setup-wizard.js").read_bytes(), "application/javascript; charset=utf-8")
+        if self.path == "/setup-status":
+            try:
+                c=connection_info(); n=npm_account_info() if not DEMO else {}
+                alternatives=providers.list_configs() if not DEMO else []
+                configured=bool(c['piholes'] or c['zones'] or n.get('configured') or alternatives)
+                state=onboarding.read(configured, DEMO)
+                state.update(live_write=LIVE_WRITE, summary=[
+                    str(len(c['piholes']))+' Pi-hole connection(s) saved',
+                    str(len(c['zones']))+' Cloudflare zone(s) saved',
+                    'Cloudflare credential: '+('saved' if c['token_configured'] else 'not configured'),
+                    'NPM account: '+('saved' if n.get('configured') else 'not configured'),
+                    str(len(alternatives))+' alternative-service connection(s) saved',
+                    'DDNS status connection: '+('configured' if ddns_connection_info()['status_url'] else 'not configured; optional host/helper setup remains separate')])
+                return self.send(200,state)
+            except (OSError, ValueError, KeyError, TypeError):
+                return self.send(400,{'error':'Setup progress could not be read. Check installation storage.'})
         if self.path == "/provider-ui.js":
             return self.send(200, Path(__file__).with_name("provider-ui.js").read_bytes(), "application/javascript; charset=utf-8")
         if self.path == "/provider-catalog":
@@ -1399,7 +1494,7 @@ class Handler(BaseHTTPRequestHandler):
             except (ValueError, KeyError, TypeError, OSError):
                 return self.send(400, {"error": "Provider inventory unavailable. Verify the saved connection and refresh."})
         if self.path == "/":
-            self.send(200, Path(__file__).with_name("index.html").read_bytes(), "text/html; charset=utf-8")
+            self.send(200, render_index(), "text/html; charset=utf-8")
         elif self.path in ("/activity", "/recent-publishes") and LIVE_WRITE:
             with DEMO_LOCK:
                 self.send(200, {"rows": activity_log(self.path == "/recent-publishes")})
@@ -1450,12 +1545,13 @@ class Handler(BaseHTTPRequestHandler):
         if not self.authorized():
             return
         allowed = {"/preview", "/provider-compatibility"}
+        if not DEMO: allowed.add("/setup-progress")
         if not DEMO:
-            allowed.update(("/ddns-connection", "/connections", "/checks", "/npm-account", "/provider-test", "/provider-save", "/provider-disconnect", "/provider-preview"))
+            allowed.update(("/service-preview", "/ddns-connection", "/connections", "/checks", "/npm-account", "/provider-test", "/provider-save", "/provider-disconnect", "/provider-preview"))
         if DEMO:
             allowed.update(("/demo-change", "/demo-ddns", "/demo-sync", "/demo-admin"))
         if LIVE_WRITE:
-            allowed.update(("/live-change", "/live-admin", "/ddns-admin", "/live-ddns", "/ddns-remove", "/npm-delete", "/npm-account", "/npm-save", "/npm-certificate", "/internal-hostname", "/live-sync", "/live-import", "/provider-commit"))
+            allowed.update(("/service-stage-proxy", "/service-commit", "/live-change", "/live-admin", "/ddns-admin", "/live-ddns", "/ddns-remove", "/npm-delete", "/npm-account", "/npm-save", "/npm-certificate", "/internal-hostname", "/live-sync", "/live-import", "/provider-commit"))
         if self.path not in allowed:
             return self.send(404, {"error": "Page not found"})
         if self.path != "/preview" and self.headers.get_content_type() != "application/json":
@@ -1469,6 +1565,8 @@ class Handler(BaseHTTPRequestHandler):
                 change = json.loads(raw)
                 if not isinstance(change, dict):
                     raise ValueError("Expected a JSON object.")
+                if self.path == "/setup-progress":
+                    return self.send(200,onboarding.save(change,providers.catalog()))
                 self.send(200, check_records(change) if self.path == "/checks" else guarded_demo_write(self.path, change))
             else:
                 with DEMO_LOCK:

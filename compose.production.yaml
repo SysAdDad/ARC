@@ -2,10 +2,9 @@ name: arc
 services:
   arc:
     container_name: ARC
-    image: arc:1.16.0
+    image: arc:1.18.2-beta.1
     pull_policy: build
-    build:
-      context: https://github.com/SysAdDad/ARC.git#9695e839d15a398206027d3bdd6c8c2beb047753
+    build: .
     environment:
       BIND: 0.0.0.0
       EDITOR_PASSWORD: ${ARC_ADMIN_PASSWORD:-}

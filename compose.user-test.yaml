@@ -1,0 +1,36 @@
+name: arc-test
+services:
+  arc-test:
+    container_name: ARC-TEST-USER
+    image: arc-user-test:1.18.2-beta.1
+    pull_policy: build
+    build: .
+    environment:
+      BIND: 0.0.0.0
+      ARC_ENVIRONMENT: TEST
+      EDITOR_PASSWORD: ${ARC_ADMIN_PASSWORD:-}
+      DEMO: "0"
+      ARC_SETUP_WIZARD: "1"
+      LIVE_WRITE: ${ARC_TEST_ENABLE_WRITES:-0}
+      CF_ZONES: "{}"
+      ARC_PROTECTED_DOMAINS: ${ARC_PROTECTED_DOMAINS:-ad.example.test}
+      ARC_PROTECTED_NAMES: ${ARC_PROTECTED_NAMES:-}
+    ports:
+      - "${ARC_TEST_BIND_IP:-127.0.0.1}:${ARC_TEST_PORT:-18095}:8090"
+    volumes:
+      - arc-test-settings:/state
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8090/healthz', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    restart: unless-stopped
+volumes:
+  arc-test-settings:
+    name: ARC-TEST-USER-settings
+networks:
+  default:
+    name: ARC-TEST-USER-network
