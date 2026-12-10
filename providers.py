@@ -1,4 +1,5 @@
 """Experimental, independently configured providers. No deployment or background sync."""
+import record_types
 import base64
 import hashlib
 import ipaddress
@@ -148,7 +149,7 @@ def inventory(c):
             if not isinstance(data,list): raise ValueError('deSEC returned an unexpected record-set list.')
             for x in data:
                 for value in x['records']:
-                    rows.append({'name':(x['subname']+'.' if x['subname'] else '')+zone,'zone':zone,'type':x['type'],'value':value,'ttl':x['ttl'],'editable':x['type'] in ('A','AAAA','CNAME','MX','TXT')})
+                    rows.append({'name':(x['subname']+'.' if x['subname'] else '')+zone,'zone':zone,'type':x['type'],'value':value,'ttl':x['ttl'],'editable':x['type'] in record_types.DESEC_TYPES})
         return {'rows':rows,'revision':fingerprint(rows)}
     base='/config/apps/http/servers/'+quote(c['server'],safe='')+'/routes'
     data,etag=api(path(c,base),h)
@@ -187,7 +188,7 @@ def value_for(kind, value, protected):
     if kind=='TXT':
         if not re.fullmatch(r'"(?:[^"\\\r\n]|\\.)*"(?:\s+"(?:[^"\\\r\n]|\\.)*")*',value):raise ValueError('Enter TXT data as quoted DNS text, for example "verification=value".')
         return value
-    raise ValueError('Record type is not supported by this adapter.')
+    return record_types.canonical(kind,value)
 
 
 def prepare(ident,change,protected):
@@ -198,6 +199,7 @@ def prepare(ident,change,protected):
         if action not in ('add','edit','delete'):raise ValueError('Choose add, edit or delete.')
         name=hostname(change.get('name'),protected,record_name=kind=='desec')
         typ='ROUTE' if kind=='caddy' else change.get('type','A')
+        if kind=='desec' and typ not in record_types.DESEC_TYPES:raise ValueError('This record type is provider-managed or unsupported for deSEC.')
         original=change.get('original_value','')
         if not isinstance(original,str):raise ValueError('Invalid original record value.')
         candidate={'action':action,'name':name,'type':typ,'original_value':original}

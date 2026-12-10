@@ -1,7 +1,11 @@
-# ARC 1.18.2 Beta 1
+# ARC 1.20.0-dev.4 — beta candidate
 
-The guided workflow is now the default, with Advanced view available as a toggle. Public services can enroll in DDNS automatically when the administrator preference is enabled. The wizard stages protected NPM routes before publishing DNS and verifies configured admin-path blocks before applying changes. Administrator password confirmation remains enabled.
+- Local CNAME and provider-supported public DNS record management with previews and explicit commits.
+- Dashboard separates services from DNS-only records; health monitoring, optional SMTP alerts, and custom branding.
+- Pi-hole writes tolerate brief read-back interruptions and display provider rejection details.
+- First-run setup wizard, empty connection templates, and administrator password confirmation by default.
+- Consistent default ports: development 8006, test 8007, production 8008.
 
-DDNS enrollment now confirms the actual updater result, reports token failures clearly, and waits for restart completion when removing tracking. The Use DDNS address button preserves the tracking choice.
+AdGuard Home, Caddy, and deSEC integrations remain experimental and have not been validated against real deployments. Feedback is welcome.
 
-Validation: automated provider, onboarding, workflow, HTTP and safety checks passed. A disposable live test confirmed public DNS, two Pi-hole resolvers, DDNS enrollment, HTTPS access and blocked admin paths, followed by complete cleanup. AdGuard Home, Caddy and deSEC remain experimental and have not been validated against live services.
+Clone the complete repository and follow README.md. Existing installation data is preserved during upgrades.

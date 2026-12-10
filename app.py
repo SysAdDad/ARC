@@ -1,4 +1,8 @@
+import dns_records
+import monitoring
 import service_workflow
+import oidc_auth
+import login_branding
 import tempfile
 import onboarding
 import csv
@@ -160,6 +164,8 @@ sync_pi_ids()
 
 
 def password_required():
+    if oidc_auth.AUTH:
+        return True
     return SETTINGS.read_text() != "off" if LIVE_WRITE and SETTINGS.exists() else REQUIRE_PASSWORD
 
 
@@ -714,7 +720,9 @@ def npm_routes():
         return {"rows": [dict(id=row["id"], names=row["domain_names"], revision=row["modified_on"],
                               scheme=row["forward_scheme"], host=row["forward_host"], port=row["forward_port"],
                               upstream=f'{row["forward_scheme"]}://{row["forward_host"]}:{row["forward_port"]}',
-                              restricted=bool(row["access_list_id"]), tls=bool(row["certificate_id"]))
+                              restricted=bool(row["access_list_id"]), tls=bool(row["certificate_id"]), enabled=row.get("enabled",True),
+                              online=row.get("meta",{}).get("nginx_online",True), certificate_id=row.get("certificate_id",0),
+                              blocked_paths=re.findall(r'location\s*=\s*(/[A-Za-z0-9_~./-]+)\s*\{\s*return\s+403\s*;\s*\}',row.get("advanced_config", "")))
                          for row in request(npm_api(), npm_headers())]}
     except (OSError, KeyError, ValueError, TypeError):
         return {"error": "Nginx Proxy Manager inventory unavailable."}
@@ -932,6 +940,8 @@ def npm_delete(change):
     return {"ok": True}
 
 
+CF_MONITOR_CACHE = {}
+
 def cloudflare(zone_id):
     headers = {"Authorization": "Bearer " + os.environ["CF_READ_TOKEN"]}
     page = 1
@@ -941,10 +951,15 @@ def cloudflare(zone_id):
         if not payload["success"]:
             raise ValueError("Cloudflare inventory failed")
         for item in payload["result"]:
+            CF_MONITOR_CACHE[(zone_id,item["name"].lower(),item["type"])] = {"proxied":bool(item.get("proxied")), "expected":str(item.get("priority", ""))+" "+item["content"] if item["type"]=="MX" else item["content"]}
             yield item["name"].lower(), item["content"], item["type"]
         if page >= payload["result_info"]["total_pages"]:
             return
         page += 1
+
+
+def pihole_dns_records(ident):
+    return dns_records.pihole_records(globals(),ident)
 
 
 def inventory():
@@ -1192,7 +1207,7 @@ def activity_log(recent=False):
 
 
 def guarded_demo_write(path, change):
-    if DEMO or path in ("/service-preview", "/provider-test", "/provider-preview", "/provider-compatibility") or (path == "/npm-certificate" and change.get("action") == "list"):
+    if DEMO or path in ("/dns-record-preview", "/service-preview", "/provider-test", "/provider-preview", "/provider-compatibility") or (path == "/npm-certificate" and change.get("action") == "list"):
         return dispatch_change(path, change)
     operation = str(change.get("action", path.removeprefix("/")))[:80]
     destination = str(change.get("destination", change.get("source", "NPM" if path.startswith("/npm") else "DDNS" if "ddns" in path else "Editor")))[:260]
@@ -1206,6 +1221,9 @@ def guarded_demo_write(path, change):
     if path == "/service-stage-proxy":
         names = change.get("name", "")
         destination = "NPM disabled route"
+    if path == "/dns-record-commit":
+        pending=dns_records.PLANS.get(change.get("plan_id"),{})
+        names=pending.get("name","");destination=pending.get("ident","DNS");operation="dns-record-"+pending.get("action","commit")
     if path == "/service-commit":
         plan = service_workflow.PLANS.get(change.get("plan_id"), {})
         names = plan.get("name", "")
@@ -1276,6 +1294,16 @@ def dispatch_change(path, change):
                 password.encode(), CONFIRMATION_KEY.encode()
             ):
                 raise PermissionError("Administrator password confirmation failed.")
+        if path == "/login-branding-admin":
+            if not oidc_auth.AUTH:
+                raise ValueError("SSO is not enabled.")
+            return login_branding.save(change)
+        if path == "/dns-record-commit":
+            if not isinstance(password,str) or not hmac.compare_digest(password.encode(),CONFIRMATION_KEY.encode()):
+                raise PermissionError("Administrator password confirmation is required for DNS records.")
+            value=dns_records.commit(globals(),change.get("plan_id"))
+            monitoring.WAKE.set()
+            return value
         if path == "/service-stage-proxy":
             return service_workflow.stage_proxy(globals(), change)
         if path == "/service-commit":
@@ -1299,6 +1327,8 @@ def dispatch_change(path, change):
             required = change["required"]
             if not isinstance(required, bool):
                 raise ValueError("Expected a password requirement setting.")
+            if oidc_auth.AUTH and not required:
+                raise PermissionError("Administrator password confirmation is required while SSO is enabled.")
             if LIVE_WRITE:
                 temp = SETTINGS.with_suffix(".tmp")
                 temp.write_text("on" if required else "off")
@@ -1429,6 +1459,96 @@ def render_index():
 
 
 class Handler(BaseHTTPRequestHandler):
+    def log_message(self, format, *args):
+        # Authorization codes, state and other query values must not reach logs.
+        super().log_message('%s %s', self.command, urlsplit(self.path).path)
+
+    def redirect(self, location, cookies=()):
+        self.send_response(303)
+        self.send_header('Location', location)
+        self.send_header('Cache-Control', 'no-store')
+        self.send_header('Referrer-Policy', 'no-referrer')
+        for value in cookies:
+            self.send_header('Set-Cookie', value)
+        self.send_header('Content-Length', '0')
+        self.end_headers()
+
+    def auth_route(self):
+        auth = oidc_auth.AUTH
+        path = urlsplit(self.path).path
+        if not auth or not path.startswith('/auth/'):
+            return False
+        if self.command == 'GET' and path == '/auth/login':
+            page = login_branding.render(auth.config.issuer, os.getenv("ARC_ENVIRONMENT", "").upper())
+            page = page.replace(b'</body>', monitoring.login_brand_html().encode()+b'</body>')
+            self.send(200, page, "text/html; charset=utf-8")
+        elif self.command == 'GET' and path == '/auth/oidc/start':
+            try:
+                url, cookie = auth.start()
+                self.redirect(url, [cookie])
+            except Exception:
+                self.send(503, {'error': 'SSO is unavailable. Use administrator password recovery or try again.'})
+        elif self.command == 'GET' and path == '/auth/oidc/callback':
+            try:
+                cookie = auth.callback(parse_qs(urlsplit(self.path).query, keep_blank_values=True), self.headers)
+                if cookie is None:
+                    self.send(200, b'<!doctype html><html lang="en"><meta charset="utf-8"><title>Identity confirmed</title><h1>Identity confirmed</h1><p>Return to ARC to finish the reviewed action. You can close this window.</p></html>', 'text/html; charset=utf-8')
+                else:
+                    self.redirect('/', [cookie, auth.cookie(auth.STATE_COOKIE, '', 0)])
+            except Exception:
+                self.send(403, {'error': 'Sign-in or confirmation failed. Use ARC administrator password, or start a new sign-in.'})
+        elif self.command == 'GET' and path == '/auth/local':
+            if self.authorized(local_only=True):
+                self.redirect('/')
+        elif self.command == 'GET' and path == '/auth/session':
+            if self.authorized():
+                session = auth.session(self.headers)
+                self.send(200, {'sso': True, 'identity': session['identity'] if session else {'name': 'Administrator password'},
+                                'csrf': session['csrf'] if session else '', 'sso_confirmation': bool(session),
+                                'password_confirmation_required': True})
+        elif self.command == 'POST' and path in ('/auth/confirm/start', '/auth/confirm/status'):
+            try:
+                session = auth.session(self.headers)
+                if not session or not auth.csrf_valid(self.headers, session):
+                    raise PermissionError('Invalid confirmation session.')
+                length = int(self.headers.get('Content-Length', '0'))
+                if self.headers.get_content_type() != 'application/json' or not 0 < length <= 262144:
+                    raise ValueError('Expected a JSON action.')
+                body = json.loads(self.rfile.read(length))
+                if not isinstance(body, dict):
+                    raise ValueError('Expected a JSON action.')
+                if path.endswith('/start'):
+                    token, url, cookie = auth.begin_confirmation(self.headers, body.get('path'), body.get('change'))
+                    data = json.dumps({'confirmation': token, 'url': url}).encode()
+                    self.send_response(200)
+                    self.send_header('Content-Type', 'application/json')
+                    self.send_header('Cache-Control', 'no-store')
+                    self.send_header('X-Content-Type-Options', 'nosniff')
+                    self.send_header('Set-Cookie', cookie)
+                    self.send_header('Content-Length', str(len(data)))
+                    self.end_headers()
+                    self.wfile.write(data)
+                else:
+                    token = body.get('confirmation')
+                    if not isinstance(token, str):
+                        raise ValueError('Invalid confirmation.')
+                    self.send(200, auth.confirmation_status(self.headers, token))
+            except (PermissionError, oidc_auth.LoginError):
+                self.send(403, {'error': 'SSO confirmation failed or expired. Use ARC administrator password instead.'})
+            except (ValueError, TypeError, KeyError):
+                self.send(400, {'error': 'Invalid confirmation request.'})
+            except Exception:
+                self.send(503, {'error': 'SSO confirmation is unavailable. Use ARC administrator password instead.'})
+        elif self.command == 'POST' and path == '/auth/logout':
+            session = auth.session(self.headers)
+            if not session or not auth.csrf_valid(self.headers, session):
+                self.send(403, {'error': 'Invalid sign-out request.'})
+            else:
+                self.redirect('/auth/login', [auth.logout(self.headers)])
+        else:
+            self.send(404, {'error': 'Page not found'})
+        return True
+
     def send(self, status, body, content_type="application/json"):
         data = json.dumps(body).encode() if content_type == "application/json" else body
         self.send_response(status)
@@ -1442,11 +1562,19 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
-    def authorized(self):
+    def authorized(self, local_only=False):
         import base64
         expected = "Basic " + base64.b64encode(("admin:" + KEY).encode()).decode()
         if DEMO or hmac.compare_digest(self.headers.get("Authorization", "").encode(), expected.encode()):
             return True
+        if oidc_auth.AUTH and not local_only:
+            if oidc_auth.AUTH.session(self.headers):
+                return True
+            if self.command == 'GET' and urlsplit(self.path).path == '/':
+                self.redirect('/auth/login')
+            else:
+                self.send(401, {'error': 'Sign in to ARC.', 'login_url': '/auth/login'})
+            return False
         self.send_response(401)
         self.send_header("WWW-Authenticate", 'Basic realm="ARC"')
         self.end_headers()
@@ -1455,8 +1583,40 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.path == "/healthz":
             return self.send(200, {"ok": True})
+        if self.path == "/customer-brand-logo" and self.command == "GET":
+            try:
+                body, mime = monitoring.public_brand_image()
+                return self.send(200, body, mime)
+            except (OSError, ValueError):
+                return self.send(404, {"error": "No customer logo configured."})
+        if self.auth_route():
+            return
         if not self.authorized():
             return
+        if self.path == "/dns-records.js":
+            return self.send(200, Path(__file__).with_name("dns-records.js").read_bytes(), "application/javascript; charset=utf-8")
+        if self.path == "/dns-record-capabilities":
+            return self.send(200, dns_records.capabilities(globals()))
+        if urlsplit(self.path).path == "/dns-record-inventory":
+            try:
+                ident=parse_qs(urlsplit(self.path).query).get("destination",[""])[0]
+                return self.send(200, dns_records.inventory(globals(),ident))
+            except (OSError, ValueError, KeyError):
+                return self.send(400, {"error":"DNS inventory unavailable. Check the selected connection."})
+        if self.path == "/dashboard.js":
+            return self.send(200, Path(__file__).with_name("dashboard.js").read_bytes(), "application/javascript; charset=utf-8")
+        if self.path == "/dashboard":
+            return self.send(200, monitoring.dashboard())
+        if self.path.startswith("/customer-assets/"):
+            try:
+                body, mime = monitoring.image_bytes(self.path)
+                return self.send(200, body, mime)
+            except (OSError, ValueError):
+                return self.send(404, {"error": "Image not found."})
+        if self.path == '/auth-ui.js' and oidc_auth.AUTH:
+            return self.send(200, Path(__file__).with_name('auth-ui.js').read_bytes(), 'application/javascript; charset=utf-8')
+        if self.path == "/login-branding" and oidc_auth.AUTH:
+            return self.send(200, {"settings": login_branding.public(login_branding.load(oidc_auth.AUTH.config.issuer)), "presets": login_branding.PRESETS, "icons": json.loads(Path(__file__).with_name("provider-icons.json").read_text())})
         if self.path == "/service-workflow.js":
             return self.send(200, Path(__file__).with_name("service-workflow.js").read_bytes(), "application/javascript; charset=utf-8")
         if self.path == "/service-options":
@@ -1494,7 +1654,10 @@ class Handler(BaseHTTPRequestHandler):
             except (ValueError, KeyError, TypeError, OSError):
                 return self.send(400, {"error": "Provider inventory unavailable. Verify the saved connection and refresh."})
         if self.path == "/":
-            self.send(200, render_index(), "text/html; charset=utf-8")
+            html = render_index()
+            if oidc_auth.AUTH:
+                html = html.replace(b'<script>', b'<script src="/auth-ui.js"></script><script>', 1)
+            self.send(200, html, "text/html; charset=utf-8")
         elif self.path in ("/activity", "/recent-publishes") and LIVE_WRITE:
             with DEMO_LOCK:
                 self.send(200, {"rows": activity_log(self.path == "/recent-publishes")})
@@ -1542,31 +1705,65 @@ class Handler(BaseHTTPRequestHandler):
             self.send(404, {"error": "Page not found"})
 
     def do_POST(self):
+        if self.auth_route():
+            return
         if not self.authorized():
             return
-        allowed = {"/preview", "/provider-compatibility"}
+        if oidc_auth.AUTH and not oidc_auth.AUTH.csrf_valid(self.headers, oidc_auth.AUTH.session(self.headers)):
+            return self.send(403, {'error': 'Invalid request origin or session confirmation. Refresh and try again.'})
+        allowed = {"/preview", "/provider-compatibility", "/monitor-check", "/monitor-service", "/monitor-settings", "/monitor-smtp", "/monitor-smtp-test", "/customer-image", "/customer-branding", "/dns-record-preview"}
         if not DEMO: allowed.add("/setup-progress")
         if not DEMO:
             allowed.update(("/service-preview", "/ddns-connection", "/connections", "/checks", "/npm-account", "/provider-test", "/provider-save", "/provider-disconnect", "/provider-preview"))
+        if not DEMO and oidc_auth.AUTH:
+            allowed.add("/login-branding-admin")
         if DEMO:
             allowed.update(("/demo-change", "/demo-ddns", "/demo-sync", "/demo-admin"))
         if LIVE_WRITE:
-            allowed.update(("/service-stage-proxy", "/service-commit", "/live-change", "/live-admin", "/ddns-admin", "/live-ddns", "/ddns-remove", "/npm-delete", "/npm-account", "/npm-save", "/npm-certificate", "/internal-hostname", "/live-sync", "/live-import", "/provider-commit"))
+            allowed.update(("/service-stage-proxy", "/service-commit", "/live-change", "/live-admin", "/ddns-admin", "/live-ddns", "/ddns-remove", "/npm-delete", "/npm-account", "/npm-save", "/npm-certificate", "/internal-hostname", "/live-sync", "/live-import", "/provider-commit", "/dns-record-commit"))
         if self.path not in allowed:
             return self.send(404, {"error": "Page not found"})
         if self.path != "/preview" and self.headers.get_content_type() != "application/json":
             return self.send(415, {"error": "Expected JSON."})
         try:
             length = int(self.headers.get("Content-Length", "0"))
-            if not 0 < length <= 262144:
+            if not 0 < length <= (3_000_000 if self.path == "/customer-image" else 262144):
                 raise ValueError("CSV must be between 1 byte and 256 KiB.")
             raw = self.rfile.read(length).decode("utf-8")
             if self.path != "/preview":
                 change = json.loads(raw)
                 if not isinstance(change, dict):
                     raise ValueError("Expected a JSON object.")
+                if self.path == "/dns-record-preview":
+                    return self.send(200,dns_records.prepare(globals(),change))
+                if self.path == "/monitor-check":
+                    if monitoring.RUNNING.locked():
+                        return self.send(200, {"ok": True, "detail": "Checks are already running."})
+                    monitoring.WAKE.set()
+                    return self.send(200, {"ok": True, "detail": "Checks queued. Results refresh automatically."})
+                if self.path in ("/monitor-service", "/monitor-settings", "/monitor-smtp", "/monitor-smtp-test", "/customer-image", "/customer-branding"):
+                    supplied = change.pop("password", "")
+                    if not isinstance(supplied, str) or not KEY or not hmac.compare_digest(supplied.encode(), KEY.encode()):
+                        raise PermissionError("Administrator password confirmation is required for dashboard settings.")
+                    actions = {"/monitor-service": monitoring.save_service, "/monitor-settings": monitoring.save_settings,
+                               "/monitor-smtp": monitoring.save_smtp, "/monitor-smtp-test": lambda d: monitoring.save_smtp(d, True),
+                               "/customer-image": monitoring.upload, "/customer-branding": monitoring.save_branding}
+                    value = actions[self.path](change)
+                    if not DEMO:
+                        with audit_connection() as db:
+                            db.execute("INSERT INTO activity(timestamp,operation,destination,hostname,status) VALUES(?,?,?,?,?)", (time.time(), self.path[1:], "Dashboard", str(change.get("name", ""))[:253], "Completed"))
+                    return self.send(200, value)
                 if self.path == "/setup-progress":
                     return self.send(200,onboarding.save(change,providers.catalog()))
+                if 'confirmation' in change:
+                    if not oidc_auth.AUTH:
+                        raise PermissionError('SSO confirmation is not enabled.')
+                    try:
+                        oidc_auth.AUTH.consume_confirmation(self.headers, change.pop('confirmation'), self.path, change)
+                    except oidc_auth.LoginError as exc:
+                        raise PermissionError(str(exc)) from exc
+                    # Keep existing per-operation password checks intact after validated step-up.
+                    change['password'] = CONFIRMATION_KEY
                 self.send(200, check_records(change) if self.path == "/checks" else guarded_demo_write(self.path, change))
             else:
                 with DEMO_LOCK:
@@ -1590,4 +1787,6 @@ if __name__ == "__main__":
     if not DEMO and CONNECTIONS.exists():
         os.environ.update({k: v for k, v in json.loads(CONNECTIONS.read_text()).items() if k in CONNECTION_KEYS})
     sync_pi_ids()
+    if not DEMO: monitoring.start(globals())
     ThreadingHTTPServer((os.getenv("BIND", "127.0.0.1"), 8090), Handler).serve_forever()
+

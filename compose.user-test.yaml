@@ -2,7 +2,7 @@ name: arc-test
 services:
   arc-test:
     container_name: ARC-TEST-USER
-    image: arc-user-test:1.18.2-beta.1
+    image: arc-user-test:1.20.0-dev.4
     pull_policy: build
     build: .
     environment:
@@ -16,7 +16,7 @@ services:
       ARC_PROTECTED_DOMAINS: ${ARC_PROTECTED_DOMAINS:-ad.example.test}
       ARC_PROTECTED_NAMES: ${ARC_PROTECTED_NAMES:-}
     ports:
-      - "${ARC_TEST_BIND_IP:-127.0.0.1}:${ARC_TEST_PORT:-18095}:8090"
+      - "${ARC_TEST_BIND_IP:-127.0.0.1}:${ARC_TEST_PORT:-8007}:8090"
     volumes:
       - arc-test-settings:/state
     read_only: true

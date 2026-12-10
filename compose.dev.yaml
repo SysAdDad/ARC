@@ -2,21 +2,28 @@ name: arc-dev
 services:
   arc-dev:
     container_name: ARC-DEV
-    image: arc-dev:1.18.2-beta.1
+    image: arc-dev:1.20.0-dev.4
     pull_policy: build
     build: .
     environment:
       BIND: 0.0.0.0
       ARC_ENVIRONMENT: DEV
+      ARC_OIDC_ENABLED: ${ARC_OIDC_ENABLED:-0}
+      ARC_OIDC_ISSUER: ${ARC_OIDC_ISSUER:-}
+      ARC_OIDC_CLIENT_ID: ${ARC_OIDC_CLIENT_ID:-}
+      ARC_OIDC_CLIENT_SECRET_FILE: /state/oidc-client-secret
+      ARC_OIDC_BASE_URL: ${ARC_OIDC_BASE_URL:-}
+      ARC_OIDC_ALLOWED_USERS: ${ARC_OIDC_ALLOWED_USERS:-}
+      ARC_OIDC_ALLOWED_GROUPS: ${ARC_OIDC_ALLOWED_GROUPS:-}
       EDITOR_PASSWORD: ${ARC_ADMIN_PASSWORD:?Set ARC_ADMIN_PASSWORD in Arcane Environment before deployment}
       DEMO: "0"
-      ARC_SETUP_WIZARD: "0"
+      ARC_SETUP_WIZARD: "1"
       LIVE_WRITE: ${ARC_TEST_ENABLE_WRITES:-0}
       CF_ZONES: "{}"
       ARC_PROTECTED_DOMAINS: ${ARC_PROTECTED_DOMAINS:-ad.example.test}
       ARC_PROTECTED_NAMES: ${ARC_PROTECTED_NAMES:-}
     ports:
-      - "${ARC_TEST_BIND_IP:-127.0.0.1}:${ARC_TEST_PORT:-18092}:8090"
+      - "${ARC_TEST_BIND_IP:-127.0.0.1}:${ARC_TEST_PORT:-8006}:8090"
     volumes:
       - arc-test-settings:/state
     read_only: true
@@ -34,3 +41,4 @@ volumes:
 networks:
   default:
     name: ARC-DEV-network
+

@@ -1,3 +1,18 @@
+## 1.20.0-dev.1 — DNS records and dashboard classification
+
+- Explicit provider-capability DNS record creation/edit/deletion, including local CNAME and IPv6.
+- Cloudflare 21 types and documented editable deSEC types, with typed validation and exact previews.
+- Services / DNS-only / All dashboard views; DNS-only records skip web and certificate probes.
+- Mandatory password, stale-state checks, provider read-back, alias-conflict/loop protection and preserved independent records.
+
+## 1.19.0-dev.1 — service dashboard and optional monitoring
+
+- Separate service dashboard, read-only scheduled health checks, private-network yellow states, and provider editor links.
+- Per-service pause/alert preferences; encrypted SMTP failure/recovery alerts with mandatory password confirmation.
+- Customer branding and service icons via upload or direct HTTPS import in persistent separate asset folders.
+- Capture wizard backend details, preserve existing provider-specific controls, and expose cycle resource measurements.
+- Dev-only deployment; production/test remain on their existing release.
+
 ## 1.17.1-dev.1 — Instance identification
 
 - Show DEV beside the SysAdDad endorsement on the development instance.

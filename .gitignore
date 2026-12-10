@@ -8,3 +8,12 @@ state/
 *.sqlite3*
 connections.json
 npm-account.json
+
+# Installation-local uploaded images never belong in shared source history.
+assets/customer-branding/*
+!assets/customer-branding/.gitkeep
+assets/service-icons/*
+!assets/service-icons/.gitkeep
+.venv/
+__pycache__/
+

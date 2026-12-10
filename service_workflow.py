@@ -222,7 +222,7 @@ def make_plan(ctx, data, stage_only=False):
     token=secrets.token_urlsafe(24)
     frontend_scheme=('https' if data.get('certificate_mode') in ('existing','automatic') else 'http') if proxy else scheme
     url='' if purpose=='public-dns' else frontend_scheme+'://'+name+(':'+str(port) if not proxy and port and port!=(443 if scheme=='https' else 80) else '')
-    plan={'created':now,'config':configuration_revision(ctx),'name':name,'purpose':purpose,'url':url,'steps':steps}
+    plan={'created':now,'config':configuration_revision(ctx),'name':name,'purpose':purpose,'url':url,'steps':steps,'definition':{k:data.get(k) for k in ('backend','port','scheme','blocked_paths')}}
     PLANS[token]=plan
     return {'plan_id':token,'url':url,'writable':ctx['LIVE_WRITE'],'has_changes':any(s['action']!='Already configured' for s in steps),'steps':[{'service':s['service'],'action':s['action'],'details':s['payload'] if s['kind']!='provider' else s['before']} for s in steps], 'notice':'Review all destinations. Matching records are preserved. Changes are applied once, in order; a failure stops later steps and reports what succeeded.'}
 
@@ -293,4 +293,14 @@ def commit(ctx, token):
     rows.append(entry);temp=STATE.with_suffix('.tmp')
     with os.fdopen(os.open(temp,os.O_WRONLY|os.O_CREAT|os.O_TRUNC,0o600),'w') as f:json.dump(rows[-500:],f)
     temp.replace(STATE)
+    if all(r['ok'] for r in results):
+        import monitoring
+        with monitoring.LOCK:
+            definitions_path=STATE.with_name('service-definitions.json')
+            definitions=json.loads(definitions_path.read_text()) if definitions_path.exists() else {}
+            definitions[plan['name']]=plan.get('definition',{})
+            tmp=definitions_path.with_suffix('.tmp')
+            with os.fdopen(os.open(tmp,os.O_WRONLY|os.O_CREAT|os.O_TRUNC,0o600),'w') as f:json.dump(definitions,f)
+            tmp.replace(definitions_path)
+        monitoring.WAKE.set()
     return {'ok':all(r['ok'] for r in results),'results':results,'url':plan['url']}

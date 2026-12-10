@@ -2,14 +2,14 @@ name: arc
 services:
   arc:
     container_name: ARC
-    image: arc:1.18.2-beta.1
+    image: arc:1.20.0-dev.4
     pull_policy: build
-    build:
-      context: https://github.com/SysAdDad/ARC.git#ce23f01c330315c4c5da56e8985cda7f8059a8c4
+    build: .
     environment:
       BIND: 0.0.0.0
-      EDITOR_PASSWORD: ${ARC_ADMIN_PASSWORD:-}
+      EDITOR_PASSWORD: ${ARC_ADMIN_PASSWORD:?Set ARC_ADMIN_PASSWORD before starting ARC}
       DEMO: "0"
+      ARC_SETUP_WIZARD: "1"
       LIVE_WRITE: ${ARC_ENABLE_WRITES:-${ARC_TEST_ENABLE_WRITES:-0}}
       CF_ZONES: "{}"
       ARC_PROTECTED_DOMAINS: ${ARC_PROTECTED_DOMAINS:-ad.example.test}
