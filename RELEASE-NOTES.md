@@ -4,7 +4,7 @@
 - Dashboard separates services from DNS-only records; health monitoring, optional SMTP alerts, and custom branding.
 - Pi-hole writes tolerate brief read-back interruptions and display provider rejection details.
 - First-run setup wizard, empty connection templates, and administrator password confirmation by default.
-- Consistent default ports: development 8006, test 8007, production 8008.
+- Production defaults to port 8008.
 
 AdGuard Home, Caddy, and deSEC integrations remain experimental and have not been validated against real deployments. Feedback is welcome.
 

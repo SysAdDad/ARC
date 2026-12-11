@@ -1,3 +1,5 @@
+![ARC — Address & Record Console, by SysAdDad](assets/brand/arc-header.svg)
+
 # ARC — Address & Record Console
 
 **1.20.0-dev.4 · beta candidate**
@@ -17,13 +19,7 @@ Arcane Git Sync must synchronize the complete source tree, including Dockerfile 
 
 New installations include no saved connections, API tokens, DNS records, or customer-uploaded images. Live writes start disabled. Administrator password confirmation is required by default. Enable writes only after reviewing your connections. Updating an existing volume preserves its configuration and setup progress.
 
-| Installation | Recipe | Default port |
-|---|---|---|
-| Production | compose.production.yaml (also compose.yaml) | 8008 |
-| Development | compose.dev.yaml | 8006 |
-| New-user test | compose.user-test.yaml | 8007 |
-
-Dev and test use `.env.example`; set `ARC_TEST_PORT` to the desired port or leave it unset to use the recipe default. Use separate volumes for separate installations.
+The production installation uses port **8008** by default. Override `ARC_PORT` if needed.
 
 ## Features
 
